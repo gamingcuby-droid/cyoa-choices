@@ -1,24 +1,24 @@
 # CYOA Choices
 
-A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension where **five little guys pitch your next move** under each AI reply. No preset needed.
+A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **five loud poster cards with your next move** under each AI reply. No preset needed.
 
 Tap a choice and its action goes into your message box. Edit it if you like, then press **Send**.
 
 <img src="screenshot.png" alt="Five choice buttons under a reply in Lumiverse" width="300">
 
-## Meet the committee
+## The cards
 
-| Who | Their whole thing |
+| Card | What it does |
 | --- | --- |
-| **Heart** | Acts on feeling. About to cry. |
-| **Wits** | Notices, plans, tricks. Insufferable about it. |
+| **Heart** | Acts on feeling. |
+| **Wits** | Notices, plans, tricks. |
 | **Force** | Has one solution. |
-| **Voice** | Says it out loud. Mid-sentence already. |
-| **Wild** | Starts face down. Tap to flip, tap again to use. Unsupervised. |
+| **Voice** | Says it out loud. |
+| **Wild** | Starts face down. Tap to flip it into holographic foil, tap again to use it. |
 
-- The bars show **how dangerous** each idea is, from 1 to 3.
+- The black label shows **how dangerous** each idea is, from "probably fine" to "terrible idea".
 - **I can't decide, you do it** rolls a die and picks for you.
-- They blink, and they all stare at whoever you pick.
+- Pick a card and the others fade back.
 - The AI is told to drop the jokes when a scene is sad or serious.
 - Animations are short and turn off if your device has reduced motion on.
 

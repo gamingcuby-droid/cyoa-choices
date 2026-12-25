@@ -1,11 +1,11 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "name": "CYOA Choices",
   "identifier": "cyoa_choices",
   "author": "Halal",
   "github": "https://github.com/gamingcuby-droid/cyoa-choices",
   "homepage": "https://github.com/gamingcuby-droid/cyoa-choices",
-  "description": "Five little guys pitch your next move under every reply. Some of the ideas are good.",
+  "description": "Five loud poster cards with your next move under every reply. Some of the ideas are good.",
   "permissions": ["interceptor", "chat_mutation"],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js"

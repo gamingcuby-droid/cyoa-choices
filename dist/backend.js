@@ -16,6 +16,8 @@ const POV = {
   second: 'in second person ("You")',
   third: "in third person, using the character's name or pronouns",
 }
+// Used when a model leaves the danger number off a line, so every card gets dots.
+const USUAL_DANGER = { heart: 1, wits: 1, force: 2, voice: 2, wild: 3 }
 // One finished line to copy the shape of.
 const EXAMPLES = {
   wits: (I, s) => [`${I} ask${s} how long she has been standing there.`, `${I} keep${s} one hand on the latch while she decides whether to lie.`, 'Long enough, judging by the tea.', 1],
@@ -40,7 +42,7 @@ ${paths.map((path) => `- ${path}: ${PATHS[path]}`).join('\n')}
 The three parts:
 - the move: ${detailed ? 'two or three vivid sentences' : 'one short sentence'} the user can send as their next message, ${POV[pov]}
 - the aside: up to 12 words, this path pitching its own idea in its own voice. ${paths.map((path) => VOICES[path]).join(', ')}. Dry, deadpan understatement tied to this exact scene. No slang, memes, emojis or hashtags. If the scene is grieving, tender or truly serious, drop the humor and be honest instead
-- 1-3 is the danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ.
+- 1-3 is the danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ. Every line ends with its danger number, not just the first.
 Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text. ${paths.length > 1 ? `Write all ${paths.length} lines (${paths.join(', ')}), each with all three parts, before closing the block.` : 'Include all three parts.'}`
 }
 const COUNT = { 1: 'one path', 2: 'two paths', 3: 'three paths', 4: 'four paths', 5: 'five paths' }
@@ -344,7 +346,8 @@ async function send(chatId, userId) {
   const { settings } = data
   const message = settings.enabled ? await latest(chatId) : null
   const slot = message && slotOf(chatId, message)
-  const choices = message ? findChoices(userId, data, chatId, message).filter(({ path }) => !path || settings.paths.includes(path)) : []
+  const choices = message ? findChoices(userId, data, chatId, message).filter(({ path }) => !path || settings.paths.includes(path))
+    .map((choice) => ({ ...choice, danger: choice.danger || USUAL_DANGER[choice.path] || 0 })) : []
   spindle.sendToFrontend({
     type: 'choices', chatId, messageId: message?.id ?? null, choices,
     missing: choices.some((c) => c.path) ? settings.paths.filter((path) => !choices.some((c) => c.path === path)).length : 0,

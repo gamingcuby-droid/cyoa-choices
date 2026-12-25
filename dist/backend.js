@@ -1,14 +1,22 @@
 // CYOA Choices (backend). Change the wording below to change what kind of choices you get.
 const PROMPT = `[CYOA Choices]
-After your normal reply, add exactly 5 choices for what {USER} could do or say next, in this exact format and at the very end:
+After your normal reply, add exactly 5 choices for what the user's character could do next, in this exact format, at the very end:
 <cyoa>
-1. first choice
-2. second choice
-3. third choice
-4. fourth choice
-5. fifth choice
+scene | What is pressing on them right now, in 16 words or fewer
+1 | tag | The action or words, one short sentence | One or two sentences on the intent, the mood, and what it could cost
+2 | tag | action | detail
+3 | tag | action | detail
+4 | tag | action | detail
+5 | risk | action | detail
 </cyoa>
-Rules: one short sentence per choice, written as {USER}'s own action or words. Make the five clearly different (for example: bold, careful, talk, explore, something unexpected). Fit the current scene. Never decide what happens as a result.`
+Rules:
+- tag is one of: safe, tactical, social, curious, bold, playful, intimate, risk. Choice 5 is always risk, with the most at stake.
+- Give five truly different routes, not one idea reworded. Each should lead the scene somewhere else.
+- Each action must be possible right now, using only what the user's character knows and has.
+- Write each action so it can be sent as the user's next message, in the same point of view the user writes in.
+- Describe attempts. Never say whether they succeed, and never decide anything for the user.
+- Use playful or intimate only when the scene clearly supports it.
+- Keep each detail under 35 words. Put each choice on one line and do not use the | character inside the text.`
 
 const BLOCK = /<cyoa\b[^>]*>([\s\S]*?)<\/cyoa>/gi
 const strip = (text) => text.replace(BLOCK, '').trimEnd()
@@ -26,7 +34,7 @@ async function addChoiceRule(messages, context) {
     return { ...m, content: m.content.map((p) => (p.type === 'text' ? { ...p, text: strip(p.text) } : p)) }
   })
 
-  const rule = { role: 'system', content: PROMPT.replaceAll('{USER}', 'the user\'s character') }
+  const rule = { role: 'system', content: PROMPT }
   // Keep a prefill (a trailing assistant message) last if there is one.
   const last = out[out.length - 1]
   const at = last && last.role === 'assistant' && !last.__isChatHistory ? out.length - 1 : out.length
@@ -44,14 +52,27 @@ function register(granted) {
 spindle.permissions.getGranted().then(register).catch((err) => spindle.log.warn(`CYOA Choices: ${err?.message || err}`))
 spindle.permissions.onChanged(({ allGranted }) => register(allGranted))
 
+const clean = (text) => text.replace(/\*\*/g, '').trim()
+
 function parse(content) {
+  const result = { scene: '', choices: [] }
   const blocks = [...String(content || '').matchAll(BLOCK)]
-  if (!blocks.length) return []
-  return blocks[blocks.length - 1][1]
-    .split('\n')
-    .map((line) => line.trim().replace(/^(?:\d+\s*[.):]|[-*•])\s*/, '').trim())
-    .filter(Boolean)
-    .slice(0, 5)
+  if (!blocks.length) return result
+  for (const raw of blocks[blocks.length - 1][1].split('\n')) {
+    const line = clean(raw).replace(/^(?:\d+\s*[.):|]|[-*•])\s*/, '')
+    if (!line) continue
+    let parts = line.split('|').map(clean).filter(Boolean)
+    if (parts.length > 1 && /^\d+[.)]?$/.test(parts[0])) parts.shift() // a leftover number
+    if (!parts.length) continue
+    if (parts[0].toLowerCase() === 'scene') { result.scene = parts.slice(1).join(' '); continue }
+    // Forgive a model that skips the tag or the detail.
+    let tag = ''
+    if (parts.length > 1 && /^[@[]?[a-z]{3,12}\]?$/i.test(parts[0])) tag = parts.shift().replace(/[@[\]]/g, '').toLowerCase()
+    const [action, ...rest] = parts
+    result.choices.push({ tag, action, detail: rest.join(' ') })
+  }
+  result.choices = result.choices.slice(0, 5)
+  return result
 }
 
 spindle.onFrontendMessage(async (payload, userId) => {
@@ -59,8 +80,8 @@ spindle.onFrontendMessage(async (payload, userId) => {
   try {
     const messages = await spindle.chat.getMessages(payload.chatId, { tail: 1, light: true, includeExtra: false })
     const last = messages[messages.length - 1]
-    const choices = last && last.role === 'assistant' ? parse(last.content) : []
-    spindle.sendToFrontend({ type: 'choices', chatId: payload.chatId, messageId: last?.id ?? null, choices }, userId)
+    const { scene, choices } = parse(last && last.role === 'assistant' ? last.content : '')
+    spindle.sendToFrontend({ type: 'choices', chatId: payload.chatId, messageId: last?.id ?? null, scene, choices }, userId)
   } catch (err) {
     spindle.log.warn(`CYOA Choices: could not read the chat: ${err?.message || err}`)
   }

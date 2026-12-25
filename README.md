@@ -19,6 +19,7 @@ Tap a choice and its action goes into your message box. Edit it if you like, the
 - **Danger dots** show how risky each path is, from 1 to 3.
 - A **whisper** under each move hints at where it leans.
 - **Let fate decide** picks a path for you.
+- **Light animations:** cards deal in, the Wild card flips and fate spins before it lands. They play once and turn off if your device has reduced motion on.
 
 ## Install
 

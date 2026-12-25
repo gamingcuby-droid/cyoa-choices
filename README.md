@@ -21,6 +21,7 @@ Tap a choice and its action goes into your message box. Edit it if you like, the
 - **Let fate decide** picks a path for you.
 - **New choices** swaps the set for a fresh one and keeps the story reply as it is.
 - **Deal choices** shows up when a reply has none, such as a character's greeting.
+- **Deal the missing 2** shows up when the AI skipped some paths. It fills the gaps and keeps the cards you have.
 - **Light animations:** cards deal in, the Wild card flips and fate spins before it lands. They play once and turn off if your device has reduced motion on.
 
 ## Settings
@@ -69,7 +70,7 @@ Coming from version 2? The new `generation` permission is optional. Everything f
 
 - Turn off any CYOA option in your preset, or you will get two lists.
 - With the default settings, choices arrive with the normal reply, so there is no extra AI request.
-- **New choices** and **Deal choices** use one AI request per tap. A separate model uses one per reply.
+- **New choices** and **Deal choices** use one AI request per tap. A separate model uses one per reply. If the AI skips a path, it is asked once more.
 - Old choice lists are removed from what is sent to the AI, to save tokens.
 - Choices only show under the newest reply.
 

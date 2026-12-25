@@ -226,9 +226,9 @@ export function setup(ctx) {
   // Ask for fresh choices. The first time, Lumiverse asks you to allow it.
   const allow = () => ctx.permissions.request(['generation'], { reason: 'To write new choices, or use a separate model for them.' })
     .then((granted) => granted.includes('generation'), () => false)
-  const dealAgain = async (chatId) => {
+  const dealAgain = async (chatId, fill) => {
     if (!(await allow())) return
-    ctx.sendToBackend({ type: 'deal', chatId, connection: ctx.connections?.getActive?.()?.activeProfileId || '' })
+    ctx.sendToBackend({ type: 'deal', chatId, fill, connection: ctx.connections?.getActive?.()?.activeProfileId || '' })
   }
 
   const footer = (chatId, box, some) => {
@@ -246,23 +246,25 @@ export function setup(ctx) {
     const error = make('div', 'cyoa-error')
     error.setAttribute('role', 'status')
     foot.append(again, gear, error)
-    const status = (busy, text) => {
+    let missing = 0
+    const status = (busy, text, gaps) => {
+      missing = gaps
       box.classList.toggle('cyoa-busy', busy)
       again.disabled = busy
-      label.textContent = busy ? 'Dealing…' : some ? 'New choices' : 'Deal choices'
+      label.textContent = busy ? 'Dealing…' : missing ? `Deal the missing ${missing}` : some ? 'New choices' : 'Deal choices'
       if (error.textContent !== text) error.textContent = text
     }
-    again.addEventListener('click', (event) => { event.stopPropagation(); dealAgain(chatId) })
+    again.addEventListener('click', (event) => { event.stopPropagation(); dealAgain(chatId, missing > 0) })
     gear.addEventListener('click', (event) => { event.stopPropagation(); tab.activate() })
     return { foot, status }
   }
 
-  const show = ({ chatId, messageId, choices, busy = false, error = '' }) => {
+  const show = ({ chatId, messageId, choices, missing = 0, busy = false, error = '' }) => {
     if (chatId !== ctx.getActiveChat().chatId) return
     // Phones can miss the "finished" signal, so stop waiting after 45 quiet seconds.
     if (!messageId || Date.now() - (writing.get(chatId) || 0) < 45000) return clear()
     const key = JSON.stringify([messageId, choices])
-    if (shown && shown.key === key && shown.el.isConnected) return shown.status(busy, error)
+    if (shown && shown.key === key && shown.el.isConnected) return shown.status(busy, error, missing)
     clear()
     const bubble = ctx.dom.findMessageElement(messageId)
     if (!bubble) return // scrolled out of view; the next check tries again
@@ -270,7 +272,7 @@ export function setup(ctx) {
     const box = el.querySelector('.cyoa-box')
     const { foot, status } = footer(chatId, box, choices.length > 0)
     shown = { key, el, status }
-    status(busy, error)
+    status(busy, error, missing)
     if (!choices.length) return box.append(foot) // nothing yet: just offer to deal some
     const cards = choices.map((choice) => card(choice, key))
     const head = make('div', 'cyoa-head')
@@ -312,9 +314,11 @@ export function setup(ctx) {
   })
   let settings = null
   let mounted = []
+  let saves = 0 // so a late answer to an earlier tap can't undo a newer one
+  const sendSettings = () => ctx.sendToBackend({ type: 'settings', settings, save: ++saves })
   const save = (change) => {
     settings = { ...settings, ...change }
-    ctx.sendToBackend({ type: 'settings', settings })
+    sendSettings()
     drawSettings()
   }
   const section = (title, ...rest) => {
@@ -399,7 +403,7 @@ export function setup(ctx) {
         onChange: (model) => {
           settings = { ...settings, model: model.trim() }
           clearTimeout(modelTimer)
-          modelTimer = setTimeout(() => { modelTimer = 0; ctx.sendToBackend({ type: 'settings', settings }) }, 500)
+          modelTimer = setTimeout(() => { modelTimer = 0; sendSettings() }, 500)
         },
       }))
       const granted = await ctx.permissions.getGranted().catch(() => [])
@@ -408,7 +412,7 @@ export function setup(ctx) {
     }
   }
   let modelTimer = 0
-  const offTab = tab.onActivate(() => ctx.sendToBackend({ type: 'settings' }))
+  const offTab = tab.onActivate(() => ctx.sendToBackend({ type: 'settings', save: saves }))
 
   const refresh = () => {
     if (document.hidden) return // nothing to draw while the app is in the background
@@ -421,7 +425,8 @@ export function setup(ctx) {
     if (payload?.type === 'choices') show(payload)
     if (payload?.type === 'settings') {
       // Redraw only for real changes, so an open menu isn't closed under your finger.
-      if (!modelTimer && JSON.stringify(payload.settings) !== JSON.stringify(settings)) {
+      const current = payload.save === undefined || payload.save === saves
+      if (current && !modelTimer && JSON.stringify(payload.settings) !== JSON.stringify(settings)) {
         settings = payload.settings
         drawSettings()
       }

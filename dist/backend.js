@@ -16,17 +16,19 @@ const POV = {
   second: 'in second person ("You")',
   third: "in third person, using the character's name or pronouns",
 }
-// One finished line to copy the shape of. At least one of these three paths is always on.
+// One finished line to copy the shape of.
 const EXAMPLES = {
   wits: (I, s) => [`${I} ask${s} how long she has been standing there.`, `${I} keep${s} one hand on the latch while she decides whether to lie.`, 'Long enough, judging by the tea.', 1],
   heart: (I, s) => [`${I} take${s} his hand before he can pull it away.`, `${I} hold${s} on, even when it shakes.`, 'He would have done the same. Probably.', 1],
   force: (I, s) => [`${I} put${s} a shoulder to the door.`, `${I} back${s} up and hit${s} it again.`, 'The door had its chance.', 2],
+  voice: () => ['"You were never going to open it for me, were you?"', '"Fine. Then I will tell you what I think is behind it."', 'Nobody has ever interrupted me and enjoyed it.', 1],
+  wild: (I, s) => [`${I} knock${s} on the wall beside the door instead.`, `${I} wait${s} politely, as if walls answer all the time.`, 'Doors expect it. Walls do not.', 2],
 }
 
 function rules({ paths, length, pov }) {
   const detailed = length === 'detailed'
   const [who, s] = { second: ['You', ''], third: ['Mara', 's'] }[pov] || ['I', '']
-  const sample = ['wits', 'heart', 'force'].find((path) => paths.includes(path))
+  const sample = ['wits', 'heart', 'force', 'voice', 'wild'].find((path) => paths.includes(path))
   const [move, more, aside, danger] = EXAMPLES[sample](who, s)
   return `<cyoa>
 ${paths.map((path) => `${path} | (the move) | (the aside) | (1-3)`).join('\n')}
@@ -39,15 +41,16 @@ The three parts:
 - the move: ${detailed ? 'two or three vivid sentences' : 'one short sentence'} the user can send as their next message, ${POV[pov]}
 - the aside: up to 12 words, this path pitching its own idea in its own voice. ${paths.map((path) => VOICES[path]).join(', ')}. Dry, deadpan understatement tied to this exact scene. No slang, memes, emojis or hashtags. If the scene is grieving, tender or truly serious, drop the humor and be honest instead
 - 1-3 is the danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ.
-Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text.`
+Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text. ${paths.length > 1 ? `Write all ${paths.length} lines (${paths.join(', ')}), each with all three parts, before closing the block.` : 'Include all three parts.'}`
 }
-const COUNT = { 3: 'three', 4: 'four', 5: 'five' }
+const COUNT = { 1: 'one path', 2: 'two paths', 3: 'three paths', 4: 'four paths', 5: 'five paths' }
+const each = (paths) => (paths.length > 1 ? `one move down each of ${COUNT[paths.length]}` : 'one move down one path')
 // Added to the story prompt when the story model writes the choices too.
 const inlineRule = (set) => `[CYOA Choices]
-After your normal reply, offer the user's character one move down each of ${COUNT[set.paths.length]} paths, in this exact format, at the very end:
+After your normal reply, offer the user's character ${each(set.paths)}, in this exact format, at the very end:
 ${rules(set)}`
 // Used on its own when choices are written separately.
-const soloRule = (set) => `You write the choices for an interactive story. Do not continue the story. Read it, then offer the user's character one move down each of ${COUNT[set.paths.length]} paths for what they could do next. Write in the language of the story. Reply with only this block and nothing else:
+const soloRule = (set) => `You write the choices for an interactive story. Do not continue the story. Read it, then offer the user's character ${each(set.paths)} for what they could do next. Write in the language of the story. Reply with only this block and nothing else:
 ${rules(set)}`
 
 // ---- Settings (saved per user) ----
@@ -136,7 +139,17 @@ function parse(content) {
 
 function parseLines(text) {
   const choices = []
-  for (const raw of text.split('\n')) {
+  // Some models break one choice over several lines. Glue those back together.
+  const START = /^\W*(?:\d+\s*[.):|]\s*)?\W*(?:heart|wits|force|voice|wild)\W*(?:[|:]|$)/i
+  let lines = text.split('\n')
+  if (lines.some((line) => START.test(line))) {
+    lines = lines.reduce((out, line) => {
+      if (START.test(line) || !out.length) out.push(line)
+      else if (line.trim()) out[out.length - 1] += `${/\|\s*$/.test(out[out.length - 1]) || /^\s*\|/.test(line) ? ' ' : ' | '}${line.trim()}`
+      return out
+    }, []).filter((line) => START.test(line))
+  }
+  for (const raw of lines) {
     const line = clean(raw).replace(/^(?:\d+\s*[.):|]|[-*•])\s*/, '')
     const parts = line.split('|').map(clean).filter(Boolean)
     if (parts.length > 1 && /^\d+[.)]?$/.test(parts[0])) parts.shift() // a leftover number
@@ -150,7 +163,10 @@ function parseLines(text) {
       .map((part) => part.replace(/^\(?(?:the\s+)?(?:move|action|whisper|aside|danger)\)?\s*:\s*/i, '')))
     if (!parts.length) continue
     let danger = 0
-    if (parts.length > 1 && /^[1-3]$/.test(parts[parts.length - 1])) danger = Number(parts.pop())
+    const end = parts[parts.length - 1]
+    const level = end.match(/^\(?(?:danger\s*:?\s*)?([1-3])(?:\s*(?:\/|of)\s*3)?\)?\.?$/i)
+    if (parts.length > 1 && level) { danger = Number(level[1]); parts.pop() }
+    else if (parts.length > 1 && /^[●○]{1,3}$/.test(end)) danger = parts.pop().replace(/○/g, '').length
     const [action, ...rest] = parts
     choices.push({ path, action, whisper: rest.join(' '), danger })
   }
@@ -205,7 +221,7 @@ function explain(err) {
   return text.length > 180 ? `${text.slice(0, 180)}…` : text
 }
 
-async function deal(chatId, userId, fallbackConnection, onlyMessageId) {
+async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fill = false } = {}) {
   const data = await load(userId)
   const { settings } = data
   const message = await latest(chatId)
@@ -226,21 +242,39 @@ async function deal(chatId, userId, fallbackConnection, onlyMessageId) {
 
     const story = await spindle.chat.getMessages(chatId, { tail: 14, light: true, includeExtra: false })
     const player = [...story].reverse().find((m) => m.role === 'user')?.name
-    const old = findChoices(data, key, message).map((choice) => `- ${choice.action}`)
-    const ask = [`<story>\n${transcript(story)}\n</story>`, `Write the choices for ${player || "the user's character"}.`]
-    if (old.length) ask.push(`These were already offered and turned down, so go somewhere clearly different:\n${old.join('\n')}`)
-
-    const result = await spindle.generate.raw({
-      type: 'raw', userId, connection_id: connection.id, model: settings.model || connection.model,
-      messages: [{ role: 'system', content: soloRule(settings) }, { role: 'user', content: ask.join('\n\n') }],
-      parameters: { max_tokens: 4000 },
-      reasoning: { source: 'off' }, // five short lines don't need a long think
-      signal: AbortSignal.any([job.stop.signal, AbortSignal.timeout(90000)]),
-    })
-    const text = String(result?.content || '').replace(/<(think|thinking)>[\s\S]*?<\/\1>/gi, '')
-    // Forgive a missing or cut-off closing tag.
-    const choices = parseLines(text.split(/<cyoa\b[^>]*>/i).pop().split(/<\/cyoa>/i)[0]).filter((choice) => choice.path)
-    if (!choices.length) throw new Error('The model answered without any choices. Try again, or pick another model.')
+    const before = findChoices(data, key, message)
+    // "fill" keeps the cards you have and only writes the missing paths.
+    let choices = fill ? before.filter((choice) => choice.path) : []
+    const missing = () => settings.paths.filter((path) => !choices.some((choice) => choice.path === path))
+    const list = (some) => some.map((choice) => `- ${choice.action}`).join('\n')
+    // If the model skips some paths, ask once more for just those.
+    for (let round = 0; round < 2 && missing().length; round++) {
+      const ask = [`<story>\n${transcript(story)}\n</story>`, `Write the choices for ${player || "the user's character"}.`]
+      if (choices.length) ask.push(`These are already on offer, so write something different:\n${list(choices)}`)
+      else if (before.length) ask.push(`These were already offered and turned down, so go somewhere clearly different:\n${list(before)}`)
+      let found = []
+      try {
+        const result = await spindle.generate.raw({
+          type: 'raw', userId, connection_id: connection.id, model: settings.model || connection.model,
+          messages: [{ role: 'system', content: soloRule({ ...settings, paths: missing() }) }, { role: 'user', content: ask.join('\n\n') }],
+          parameters: { max_tokens: 4000 },
+          reasoning: { source: 'off' }, // a few short lines don't need a long think
+          signal: AbortSignal.any([job.stop.signal, AbortSignal.timeout(90000)]),
+        })
+        const text = String(result?.content || '').replace(/<(think|thinking)>[\s\S]*?<\/\1>/gi, '')
+        // Forgive a missing or cut-off closing tag.
+        found = parseLines(text.split(/<cyoa\b[^>]*>/i).pop().split(/<\/cyoa>/i)[0])
+      } catch (err) {
+        if (round === 0 || job.stop.signal.aborted) throw err // keep a partial set if only the top-up failed
+      }
+      const wanted = missing()
+      const fresh = found.filter((choice, i) => wanted.includes(choice.path) && found.findIndex((c) => c.path === choice.path) === i)
+      if (!fresh.length) break
+      choices = [...choices, ...fresh]
+    }
+    const order = Object.keys(PATHS)
+    choices.sort((x, y) => order.indexOf(x.path) - order.indexOf(y.path))
+    if (!choices.length || (fill && choices.length === before.filter((c) => c.path).length)) throw new Error('The model answered without any choices. Try again, or pick another model.')
     if (jobs.get(chatId) === job) remember(userId, data, key, choices)
   } catch (err) {
     if (!job.stop.signal.aborted) {
@@ -257,7 +291,7 @@ async function deal(chatId, userId, fallbackConnection, onlyMessageId) {
 async function replyFinished({ chatId, messageId, error }, userId) {
   if (error || !chatId || !messageId) return
   const { settings } = await load(userId)
-  if (separate(settings)) await deal(chatId, userId, '', messageId)
+  if (separate(settings)) await deal(chatId, userId, '', { onlyMessageId: messageId })
 }
 
 // ---- Talking to the page ----
@@ -269,6 +303,7 @@ async function send(chatId, userId) {
   const choices = message ? findChoices(data, key, message).filter(({ path }) => !path || settings.paths.includes(path)) : []
   spindle.sendToFrontend({
     type: 'choices', chatId, messageId: message?.id ?? null, choices,
+    missing: choices.some((c) => c.path) ? settings.paths.filter((path) => !choices.some((c) => c.path === path)).length : 0,
     busy: Boolean(key) && jobs.get(chatId)?.key === key,
     error: key && errors.get(chatId)?.key === key ? errors.get(chatId).text : '',
   }, userId)
@@ -277,14 +312,15 @@ async function send(chatId, userId) {
 spindle.onFrontendMessage(async (payload, userId) => {
   try {
     if (payload?.type === 'get' && payload.chatId) await send(payload.chatId, userId)
-    else if (payload?.type === 'deal' && payload.chatId) await deal(payload.chatId, userId, payload.connection)
+    else if (payload?.type === 'deal' && payload.chatId) await deal(payload.chatId, userId, payload.connection, { fill: payload.fill === true })
     else if (payload?.type === 'settings') {
       const data = await load(userId)
       if (payload.settings) {
         data.settings = tidy(payload.settings)
-        await spindle.userStorage.setJson('settings.json', data.settings, { userId })
+        saving = saving.then(() => spindle.userStorage.setJson('settings.json', data.settings, { userId }))
+          .catch((err) => spindle.log.warn(`CYOA Choices: could not save settings: ${err?.message || err}`))
       }
-      spindle.sendToFrontend({ type: 'settings', settings: data.settings }, userId)
+      spindle.sendToFrontend({ type: 'settings', settings: data.settings, save: payload.save }, userId)
     }
   } catch (err) {
     spindle.log.warn(`CYOA Choices: ${payload?.type} failed: ${err?.message || err}`)

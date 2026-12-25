@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "name": "CYOA Choices",
+  "identifier": "cyoa_choices",
+  "author": "Halal",
+  "github": "https://github.com/gamingcuby-droid/cyoa-choices",
+  "homepage": "https://github.com/gamingcuby-droid/cyoa-choices",
+  "description": "Adds 5 tappable choices under each AI reply.",
+  "permissions": ["interceptor", "chat_mutation"],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js"
+}

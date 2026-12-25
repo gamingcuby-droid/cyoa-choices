@@ -73,6 +73,7 @@ Coming from version 2? The new `generation` permission is optional. Everything f
 - **New choices** and **Deal choices** use one AI request per tap. A separate model uses one per reply. If the AI skips a path, it is asked once more.
 - Old choice lists are removed from what is sent to the AI, to save tokens.
 - Choices only show under the newest reply.
+- Choices stay put when another extension edits the reply, such as Swarm Studio adding a picture or Sim Tracker adding a tracker.
 
 ## Change the kind of choices
 

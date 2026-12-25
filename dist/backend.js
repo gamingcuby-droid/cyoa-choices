@@ -120,7 +120,7 @@ function register(granted) {
   else if (!removeEvents) {
     const offs = [
       // A new reply is on its way, so choices for the old one are pointless.
-      spindle.on('GENERATION_STARTED', ({ chatId }) => jobs.get(chatId)?.stop.abort()),
+      spindle.on('GENERATION_STARTED', ({ chatId }) => { jobs.get(chatId)?.stop.abort(); errors.delete(chatId) }),
       spindle.on('GENERATION_ENDED', replyFinished),
     ]
     removeEvents = () => offs.forEach((off) => off?.())
@@ -174,36 +174,79 @@ function parseLines(text) {
 }
 
 // ---- Reading the chat ----
+// Only the words of the story: no pictures, trackers, tags or choice lists.
+const words = (content) => strip(String(content || ''))
+  .replace(/<(swarm-image|figure|think|thinking|style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+  .replace(/```[\s\S]*?```/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, '')
+  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
 async function latest(chatId) {
-  const messages = await spindle.chat.getMessages(chatId, { tail: 1, light: true, includeExtra: false })
-  const last = messages[messages.length - 1]
-  return last?.role === 'assistant' && String(last.content || '').trim() ? last : null
+  const messages = await spindle.chat.getMessages(chatId, { tail: 8, light: true, includeExtra: false })
+  for (const message of messages.reverse()) {
+    if (message.role !== 'assistant' || message.is_user) return null
+    // Skip pictures posted as their own message; the choices belong to the reply above.
+    if (words(message.content)) return message
+    if (!/<img\b|<figure\b|!\[/i.test(message.content || '')) return null
+  }
+  return null
 }
-// Separately written choices are remembered by message and text, so your
-// messages are never edited and every swipe keeps its own set.
-function keyOf(chatId, message) {
-  let hash = 5381
-  for (let i = 0; i < message.content.length; i++) hash = ((hash * 33) ^ message.content.charCodeAt(i)) >>> 0
-  return `${chatId}/${message.id}/${hash.toString(36)}`
+
+// Sets are remembered next to the message, never inside it. Other extensions
+// may edit a reply later (add a picture or a tracker), so a set is found again
+// by message, swipe and mostly unchanged words instead of the exact text.
+function hash(text) {
+  let value = 5381
+  for (let i = 0; i < text.length; i++) value = ((value * 33) ^ text.charCodeAt(i)) >>> 0
+  return value.toString(36)
 }
-const KEEP = 100 // how many separately written sets to remember
+const slotOf = (chatId, message) => `${chatId}/${message.id}/${message.swipe_id ?? 0}`
+const listOf = (content) => { const blocks = [...String(content || '').matchAll(BLOCK)]; return blocks.length ? hash(blocks.at(-1)[1]) : '' }
+const SAMPLE = 1200
+function alike(one, two) {
+  if (!one || !two) return false
+  if (one === two) return true
+  const pieces = (text) => { const set = new Set(); for (let i = 0; i <= Math.max(0, text.length - 5); i++) set.add(text.slice(i, i + 5)); return set }
+  const share = (part, whole) => { const all = pieces(whole); const some = [...pieces(part)]; return some.filter((piece) => all.has(piece)).length / some.length }
+  return Math.max(share(one, two), share(two.slice(0, SAMPLE), one)) >= 0.6
+}
+function recall(data, chatId, message) {
+  const slot = slotOf(chatId, message)
+  const text = words(message.content)
+  const list = listOf(message.content)
+  const found = data.dealt.findLast((entry) => entry.slot === slot && (!list || list === entry.list) && alike(entry.text, text))
+  if (found) return found
+  // Sets saved by 3.0 used the exact text. Accept them when there is no swipe to mix up.
+  const old = `${chatId}/${message.id}/`
+  return list || message.swipes?.length > 1 ? undefined : data.dealt.findLast((entry) => entry.key?.startsWith(old))
+}
+
+const KEEP = 100 // how many sets to remember
 let saving = Promise.resolve()
-function remember(userId, data, key, choices) {
-  data.dealt = [...data.dealt.filter((entry) => entry.key !== key), { key, choices }].slice(-KEEP)
+function remember(userId, data, chatId, message, choices, dealt) {
+  const slot = slotOf(chatId, message)
+  const entry = { slot, list: listOf(message.content), text: words(message.content).slice(0, SAMPLE), choices, dealt }
+  data.dealt = [...data.dealt.filter((other) => other.slot !== slot && !other.key?.startsWith(`${chatId}/${message.id}/`)), entry].slice(-KEEP)
   saving = saving.then(() => spindle.userStorage.setJson('dealt.json', data.dealt, { userId }))
     .catch((err) => spindle.log.warn(`CYOA Choices: could not save choices: ${err?.message || err}`))
 }
-const findChoices = (data, key, message) => data.dealt.find((entry) => entry.key === key)?.choices ?? parse(message.content)
+function findChoices(userId, data, chatId, message) {
+  const known = recall(data, chatId, message)
+  if (known) return known.choices
+  const choices = parse(message.content)
+  // Remember lists that came with the reply too, in case an edit removes them.
+  if (choices.length) remember(userId, data, chatId, message, choices, false)
+  return choices
+}
 
 // ---- Writing choices in their own request ----
-const jobs = new Map() // chatId -> { key, stop }
-const errors = new Map() // chatId -> { key, text }
+const jobs = new Map() // chatId -> { slot, stop }
+const errors = new Map() // chatId -> { slot, text }
 
 function transcript(messages) {
   const lines = []
   let room = 16000 // characters of recent story to send
   for (const message of messages.filter((m) => !m.hidden && m.role !== 'system').reverse()) {
-    const text = strip(String(message.content || '')).replace(/<(think|thinking)>[\s\S]*?<\/\1>/gi, '').trim()
+    const text = strip(String(message.content || '')).replace(/<(swarm-image|figure|think|thinking)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '').trim()
     if (!text) continue
     const name = message.name || (message.role === 'user' ? 'User' : 'Narrator')
     const line = `${name}: ${text.slice(-room)}`
@@ -226,11 +269,12 @@ async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fi
   const { settings } = data
   const message = await latest(chatId)
   if (!settings.enabled || !message || (onlyMessageId && message.id !== onlyMessageId)) return
-  const key = keyOf(chatId, message)
-  if (jobs.get(chatId)?.key === key) return // already on it
-  if (onlyMessageId && data.dealt.some((entry) => entry.key === key)) return // this reply has its own set
+  const slot = slotOf(chatId, message)
+  if (jobs.get(chatId)?.slot === slot) return // already on it
+  // This exact reply already has its own set.
+  if (onlyMessageId && data.dealt.some((entry) => entry.dealt && entry.slot === slot && entry.text === words(message.content).slice(0, SAMPLE))) return
   jobs.get(chatId)?.stop.abort()
-  const job = { key, stop: new AbortController() }
+  const job = { slot, stop: new AbortController() }
   jobs.set(chatId, job)
   errors.delete(chatId)
   await send(chatId, userId)
@@ -242,7 +286,7 @@ async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fi
 
     const story = await spindle.chat.getMessages(chatId, { tail: 14, light: true, includeExtra: false })
     const player = [...story].reverse().find((m) => m.role === 'user')?.name
-    const before = findChoices(data, key, message)
+    const before = findChoices(userId, data, chatId, message)
     // "fill" keeps the cards you have and only writes the missing paths.
     let choices = fill ? before.filter((choice) => choice.path) : []
     const missing = () => settings.paths.filter((path) => !choices.some((choice) => choice.path === path))
@@ -275,10 +319,10 @@ async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fi
     const order = Object.keys(PATHS)
     choices.sort((x, y) => order.indexOf(x.path) - order.indexOf(y.path))
     if (!choices.length || (fill && choices.length === before.filter((c) => c.path).length)) throw new Error('The model answered without any choices. Try again, or pick another model.')
-    if (jobs.get(chatId) === job) remember(userId, data, key, choices)
+    if (jobs.get(chatId) === job) remember(userId, data, chatId, message, choices, true)
   } catch (err) {
     if (!job.stop.signal.aborted) {
-      errors.set(chatId, { key, text: explain(err) })
+      errors.set(chatId, { slot, text: explain(err) })
       spindle.log.warn(`CYOA Choices: could not write choices: ${err?.message || err}`)
     }
   } finally {
@@ -299,13 +343,13 @@ async function send(chatId, userId) {
   const data = await load(userId)
   const { settings } = data
   const message = settings.enabled ? await latest(chatId) : null
-  const key = message && keyOf(chatId, message)
-  const choices = message ? findChoices(data, key, message).filter(({ path }) => !path || settings.paths.includes(path)) : []
+  const slot = message && slotOf(chatId, message)
+  const choices = message ? findChoices(userId, data, chatId, message).filter(({ path }) => !path || settings.paths.includes(path)) : []
   spindle.sendToFrontend({
     type: 'choices', chatId, messageId: message?.id ?? null, choices,
     missing: choices.some((c) => c.path) ? settings.paths.filter((path) => !choices.some((c) => c.path === path)).length : 0,
-    busy: Boolean(key) && jobs.get(chatId)?.key === key,
-    error: key && errors.get(chatId)?.key === key ? errors.get(chatId).text : '',
+    busy: Boolean(slot) && jobs.get(chatId)?.slot === slot,
+    error: slot && errors.get(chatId)?.slot === slot ? errors.get(chatId).text : '',
   }, userId)
 }
 

@@ -1,4 +1,4 @@
-// CYOA Choices (frontend): deals the Five Paths under the latest reply.
+// CYOA Choices (frontend): deals the Five Paths under the latest reply, plus the settings tab.
 export function setup(ctx) {
   // Animations only move and fade things (cheap on phones), run once, and are
   // skipped when your device asks for reduced motion.
@@ -49,7 +49,7 @@ export function setup(ctx) {
     .cyoa-enter > * { animation: cyoa-deal .34s cubic-bezier(.2,.8,.3,1) backwards; }
     .cyoa-enter > :nth-child(2) { animation-delay: .05s; } .cyoa-enter > :nth-child(3) { animation-delay: .11s; }
     .cyoa-enter > :nth-child(4) { animation-delay: .17s; } .cyoa-enter > :nth-child(5) { animation-delay: .23s; }
-    .cyoa-enter > :nth-child(6) { animation-delay: .29s; }
+    .cyoa-enter > :nth-child(6) { animation-delay: .29s; } .cyoa-enter > :nth-child(7) { animation-delay: .35s; }
     .cyoa-enter .cyoa-hidden::after { animation: cyoa-shine 1s ease .7s 2; }
     .cyoa-btn.cyoa-flip { animation: cyoa-flip .42s ease; }
     .cyoa-picked .cyoa-icon { animation: cyoa-pop .36s ease; }
@@ -59,6 +59,30 @@ export function setup(ctx) {
     @keyframes cyoa-pop { 50% { transform: scale(1.22); } }
     @keyframes cyoa-spin { to { transform: rotate(360deg); } }
     @keyframes cyoa-shine { from { opacity: 1; transform: translateX(-110%); } to { opacity: 1; transform: translateX(330%); } }
+
+    .cyoa-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 2px 0; }
+    .cyoa-foot .cyoa-gear { padding: 5px 9px; color: var(--lumiverse-text-muted); }
+    .cyoa-foot svg { display: block; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .cyoa-error { flex: 1 0 100%; font-size: 12px; line-height: 1.4; color: var(--lumiverse-danger, #e5707a); overflow-wrap: anywhere; }
+    .cyoa-error:empty { display: none; }
+    .cyoa-busy .cyoa-btn { opacity: .5; } .cyoa-busy .cyoa-again { cursor: default; }
+    .cyoa-busy .cyoa-again svg { animation: cyoa-spin .9s linear infinite; }
+
+    .cyoa-set { display: flex; flex-direction: column; gap: 20px; padding: 14px; color: var(--lumiverse-text); font-size: 14px; }
+    .cyoa-set h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+    .cyoa-set p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--lumiverse-text-muted); }
+    .cyoa-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .cyoa-row h3 { margin: 0; }
+    .cyoa-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .cyoa-segs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+    .cyoa-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 40px;
+      padding: 7px 4px; font: inherit; font-size: 13px; color: var(--lumiverse-text-muted); cursor: pointer; background: var(--lumiverse-fill-subtle);
+      border: 1px solid var(--lumiverse-border); border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+    .cyoa-opt[aria-pressed="true"] { color: var(--lumiverse-text); border-color: var(--path, var(--lumiverse-primary)); background: color-mix(in srgb, var(--path, var(--lumiverse-primary)) 16%, transparent); }
+    .cyoa-opt .cyoa-icon { width: 38px; height: 38px; color: var(--path); } .cyoa-opt[aria-pressed="false"] .cyoa-icon { opacity: .35; }
+    .cyoa-opt:focus-visible { outline: 2px solid var(--path, var(--lumiverse-primary)); outline-offset: 1px; }
+    .cyoa-slot + .cyoa-slot { margin-top: 8px; } .cyoa-set [hidden] { display: none; }
+    .cyoa-allow { width: 100%; margin-top: 8px; border-color: var(--lumiverse-primary); color: var(--lumiverse-text); }
+
     @media (prefers-reduced-motion: reduce) {
       .cyoa-box *, .cyoa-box *::after { animation: none !important; transition: none !important; }
     }
@@ -95,11 +119,14 @@ export function setup(ctx) {
       <circle class="k" cx="6" cy="28.500" r="4"/><circle class="k" cx="34" cy="6.500" r="4"/><circle class="k" cx="58" cy="28.500" r="4"/><path class="h" d="M6 28.500v3M34 6.500v3M58 28.500v3"/>
       <path class="s" d="M10 10l1.300 3.700L15 15l-3.700 1.300L10 20l-1.300-3.700L5 15l3.700-1.300ZM54 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>`),
   }
+  const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.200M20 5v6h-6"/></svg>'
+  const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>'
   // Dry one-liners. Change them to whatever you want.
   const FACEDOWN = [["Don't tap this one.", "It's fine. It's just that it's a lot."], ['I have an idea.', 'Nobody asked, but still.'], ['You are not ready.', 'Tap if you think you are.'], ['No context.', 'Tap for slightly more context.']]
   const FATE = ['Let fate decide', 'Ask fate again', 'Asking again. Interesting.', 'We both know which one you want', 'The die is tired']
   const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  let shown = null // { key, el }
+  let shown = null // { key, el, status }
+  const writing = new Map() // chats with a reply being written -> last sign of life
   let dealt = '' // the set that already played its entrance
   let revealed = '' // remembers a flipped Wild card if the buttons are redrawn
   let timers = [] // pending animation steps
@@ -196,16 +223,55 @@ export function setup(ctx) {
     }, time + 160)
   }
 
-  const show = ({ chatId, messageId, choices }) => {
+  // Ask for fresh choices. The first time, Lumiverse asks you to allow it.
+  const allow = () => ctx.permissions.request(['generation'], { reason: 'To write new choices, or use a separate model for them.' })
+    .then((granted) => granted.includes('generation'), () => false)
+  const dealAgain = async (chatId) => {
+    if (!(await allow())) return
+    ctx.sendToBackend({ type: 'deal', chatId, connection: ctx.connections?.getActive?.()?.activeProfileId || '' })
+  }
+
+  const footer = (chatId, box, some) => {
+    const foot = make('div', 'cyoa-foot')
+    const again = make('button', 'cyoa-fate cyoa-again')
+    again.type = 'button'
+    again.innerHTML = AGAIN
+    const label = make('span', '')
+    again.append(label)
+    const gear = make('button', 'cyoa-fate cyoa-gear')
+    gear.type = 'button'
+    gear.innerHTML = GEAR
+    gear.title = 'CYOA settings'
+    gear.setAttribute('aria-label', 'CYOA settings')
+    const error = make('div', 'cyoa-error')
+    error.setAttribute('role', 'status')
+    foot.append(again, gear, error)
+    const status = (busy, text) => {
+      box.classList.toggle('cyoa-busy', busy)
+      again.disabled = busy
+      label.textContent = busy ? 'Dealing…' : some ? 'New choices' : 'Deal choices'
+      if (error.textContent !== text) error.textContent = text
+    }
+    again.addEventListener('click', (event) => { event.stopPropagation(); dealAgain(chatId) })
+    gear.addEventListener('click', (event) => { event.stopPropagation(); tab.activate() })
+    return { foot, status }
+  }
+
+  const show = ({ chatId, messageId, choices, busy = false, error = '' }) => {
     if (chatId !== ctx.getActiveChat().chatId) return
-    if (!messageId || !choices.length) return clear()
+    // Phones can miss the "finished" signal, so stop waiting after 45 quiet seconds.
+    if (!messageId || Date.now() - (writing.get(chatId) || 0) < 45000) return clear()
     const key = JSON.stringify([messageId, choices])
-    if (shown && shown.key === key && shown.el.isConnected) return
+    if (shown && shown.key === key && shown.el.isConnected) return shown.status(busy, error)
     clear()
     const bubble = ctx.dom.findMessageElement(messageId)
     if (!bubble) return // scrolled out of view; the next check tries again
     const el = ctx.dom.inject(bubble, '<div class="cyoa-box"></div>', 'beforeend')
     const box = el.querySelector('.cyoa-box')
+    const { foot, status } = footer(chatId, box, choices.length > 0)
+    shown = { key, el, status }
+    status(busy, error)
+    if (!choices.length) return box.append(foot) // nothing yet: just offer to deal some
     const cards = choices.map((choice) => card(choice, key))
     const head = make('div', 'cyoa-head')
     const fate = make('button', 'cyoa-fate')
@@ -228,15 +294,121 @@ export function setup(ctx) {
       })
     })
     head.append(make('span', 'cyoa-title', 'Choose your path'), fate)
-    box.append(head, ...cards.map((c) => c.button))
+    box.append(head, ...cards.map((c) => c.button), foot)
     // Deal the cards in once; redraws of the same set stay still.
     if (dealt !== key) {
       dealt = key
       box.classList.add('cyoa-enter')
       setTimeout(() => box.classList.remove('cyoa-enter'), 3000)
     }
-    shown = { key, el }
   }
+
+  // ---- Settings tab ----
+  const tab = ctx.ui.registerDrawerTab({
+    id: 'settings', title: 'CYOA Choices', shortName: 'CYOA', headerTitle: 'CYOA Choices',
+    description: 'Paths, length, point of view and which model writes the choices',
+    keywords: ['cyoa', 'choices', 'paths', 'adventure', 'options'],
+    iconSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 13 5 6M12 13l7-7M5 11V6h5M14 6h5v5"/></svg>',
+  })
+  let settings = null
+  let mounted = []
+  const save = (change) => {
+    settings = { ...settings, ...change }
+    ctx.sendToBackend({ type: 'settings', settings })
+    drawSettings()
+  }
+  const section = (title, ...rest) => {
+    const el = make('section', '')
+    el.append(make('h3', '', title), ...rest)
+    return el
+  }
+  const option = (label, on, onTap, className = '') => {
+    const el = make('button', `cyoa-opt ${className}`, label)
+    el.type = 'button'
+    el.setAttribute('aria-pressed', String(on))
+    el.addEventListener('click', onTap)
+    return el
+  }
+  const segments = (field, options) => {
+    const el = make('div', 'cyoa-segs')
+    el.append(...options.map(([value, label]) => option(label, settings[field] === value, () => save({ [field]: value }))))
+    return el
+  }
+
+  async function drawSettings() {
+    if (!settings) return
+    mounted.forEach((part) => part.destroy())
+    mounted = []
+    const root = make('div', 'cyoa-set')
+    const slot = () => make('div', 'cyoa-slot')
+
+    const power = make('div', 'cyoa-row')
+    const powerSlot = slot()
+    power.append(make('h3', '', 'Show choices'), powerSlot)
+
+    const chips = make('div', 'cyoa-chips')
+    chips.append(...Object.keys(ICONS).map((path) => {
+      const on = settings.paths.includes(path)
+      const chip = option('', on, () => {
+        if (on && settings.paths.length <= 3) return
+        save({ paths: on ? settings.paths.filter((p) => p !== path) : [...settings.paths, path] })
+      }, `cyoa-${path}`)
+      const emblem = make('span', 'cyoa-icon')
+      emblem.innerHTML = ICONS[path]
+      chip.append(emblem, make('span', 'cyoa-name', path))
+      return chip
+    }))
+
+    const connectionSlot = slot()
+    const modelSlot = slot()
+    const allowButton = option('Allow separate requests', false, async () => { if (await allow()) drawSettings() }, 'cyoa-allow')
+    allowButton.removeAttribute('aria-pressed')
+    allowButton.hidden = true
+    const hint = make('p', '', settings.connection
+      ? 'After each reply, this model reads the recent story and writes the choices. That is one extra request per reply.'
+      : 'The story model adds the choices to its reply. No extra request.')
+
+    root.append(
+      power,
+      section('Paths', chips, make('p', '', `${settings.paths.length} choices per reply. Keep at least 3.`)),
+      section('Length', segments('length', [['short', 'Short'], ['detailed', 'Detailed']])),
+      section('Point of view', segments('pov', [['match', 'Match me'], ['first', 'I'], ['second', 'You'], ['third', 'They']])),
+      section('Who writes the choices', connectionSlot, modelSlot, hint, allowButton),
+      make('p', '', 'Changes to length, view and model start with the next set. The New choices button under a reply always uses one request.'),
+    )
+    tab.root.replaceChildren(root)
+
+    const connections = ctx.connections?.list?.() || []
+    const options = connections.map((c) => ({ value: c.id, label: c.name, sublabel: c.model || c.provider }))
+    if (settings.connection && !options.some((o) => o.value === settings.connection)) {
+      options.unshift({ value: settings.connection, label: 'Missing connection', sublabel: 'Pick another one' })
+    }
+    mounted.push(
+      ctx.components.mountSwitch(powerSlot, { checked: settings.enabled, ariaLabel: 'Show choices', onChange: (enabled) => save({ enabled }) }),
+      ctx.components.mountSelect(connectionSlot, {
+        value: settings.connection, options, clearable: true, clearLabel: 'Same as the story', placeholder: 'Same as the story',
+        ariaLabel: 'Connection for choices', onChange: (connection) => save({ connection, model: '' }),
+      }),
+    )
+    if (settings.connection) {
+      const own = connections.find((c) => c.id === settings.connection)?.model
+      mounted.push(ctx.components.mountModelCombobox(modelSlot, {
+        value: settings.model, connection: { kind: 'llm', id: settings.connection }, appearance: 'standard',
+        placeholder: own ? `Default: ${own}` : 'Model for choices',
+        // Typing changes this often, so save quietly without redrawing.
+        onChange: (model) => {
+          settings = { ...settings, model: model.trim() }
+          clearTimeout(modelTimer)
+          modelTimer = setTimeout(() => { modelTimer = 0; ctx.sendToBackend({ type: 'settings', settings }) }, 500)
+        },
+      }))
+      const granted = await ctx.permissions.getGranted().catch(() => [])
+      allowButton.hidden = granted.includes('generation')
+      if (!allowButton.hidden) hint.textContent = 'Not allowed yet, so the story model still writes the choices.'
+    }
+  }
+  let modelTimer = 0
+  const offTab = tab.onActivate(() => ctx.sendToBackend({ type: 'settings' }))
 
   const refresh = () => {
     if (document.hidden) return // nothing to draw while the app is in the background
@@ -245,19 +417,40 @@ export function setup(ctx) {
     ctx.sendToBackend({ type: 'get', chatId })
   }
 
-  const offMessage = ctx.onBackendMessage((payload) => { if (payload?.type === 'choices') show(payload) })
+  const offMessage = ctx.onBackendMessage((payload) => {
+    if (payload?.type === 'choices') show(payload)
+    if (payload?.type === 'settings') {
+      // Redraw only for real changes, so an open menu isn't closed under your finger.
+      if (!modelTimer && JSON.stringify(payload.settings) !== JSON.stringify(settings)) {
+        settings = payload.settings
+        drawSettings()
+      }
+      refresh()
+    }
+  })
   // Hide the raw <cyoa> text inside the reply.
   const offTag = ctx.messages.registerTagInterceptor({ tagName: 'cyoa', removeFromMessage: true }, () => setTimeout(refresh, 300))
   // Re-check as soon as a reply finishes or you swipe, edit, delete or switch chats.
-  const offEvents = ['GENERATION_ENDED', 'MESSAGE_SENT', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_SWITCHED']
+  const offEvents = ['MESSAGE_SENT', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_SWITCHED']
     .map((name) => ctx.events.on(name, () => setTimeout(refresh, 200)))
+  // Keep out of the way while a reply is still being written.
+  offEvents.push(
+    ctx.events.on('GENERATION_STARTED', ({ chatId }) => { writing.set(chatId, Date.now()); if (chatId === ctx.getActiveChat().chatId) clear() }),
+    ctx.events.on('STREAM_TOKEN_RECEIVED', ({ chatId }) => { if (writing.has(chatId)) writing.set(chatId, Date.now()) }),
+    ...['GENERATION_ENDED', 'GENERATION_STOPPED'].map((name) => ctx.events.on(name, ({ chatId }) => { writing.delete(chatId); setTimeout(refresh, 200) })),
+  )
   // A slow regular check catches anything else, such as scrolling back to the reply.
   const timer = setInterval(refresh, 3000)
   document.addEventListener('visibilitychange', refresh)
   refresh()
+  ctx.sendToBackend({ type: 'settings' })
 
   return () => {
     clearInterval(timer)
+    clearTimeout(modelTimer)
+    mounted.forEach((part) => part.destroy())
+    offTab()
+    tab.destroy()
     document.removeEventListener('visibilitychange', refresh)
     offMessage()
     offTag()

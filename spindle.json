@@ -1,12 +1,12 @@
 {
-  "version": "2.2.0",
+  "version": "3.0.0",
   "name": "CYOA Choices",
   "identifier": "cyoa_choices",
   "author": "Halal",
   "github": "https://github.com/gamingcuby-droid/cyoa-choices",
   "homepage": "https://github.com/gamingcuby-droid/cyoa-choices",
   "description": "Five Paths under every reply: Heart, Wits, Force, Voice and a face-down Wild card.",
-  "permissions": ["interceptor", "chat_mutation"],
+  "permissions": ["interceptor", "chat_mutation", "generation"],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js"
 }

@@ -1,10 +1,10 @@
 # CYOA Choices
 
-A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **Five Paths** under each AI reply. No preset needed.
+A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **Five Paths** under each AI reply. It works with any preset, or none.
 
 Tap a choice and its action goes into your message box. Edit it if you like, then press **Send**.
 
-<img src="screenshot.png" alt="Five choice buttons under a reply in Lumiverse" width="300">
+<img src="screenshot.png" alt="Five choice buttons under a reply in Lumiverse" width="300"> <img src="settings.png" alt="The CYOA Choices settings tab" width="300">
 
 ## The Five Paths
 
@@ -19,7 +19,25 @@ Tap a choice and its action goes into your message box. Edit it if you like, the
 - **Danger dots** show how risky each path is, from 1 to 3.
 - A **whisper** under each move hints at where it leans.
 - **Let fate decide** picks a path for you.
+- **New choices** swaps the set for a fresh one and keeps the story reply as it is.
+- **Deal choices** shows up when a reply has none, such as a character's greeting.
 - **Light animations:** cards deal in, the Wild card flips and fate spins before it lands. They play once and turn off if your device has reduced motion on.
+
+## Settings
+
+Tap the sliders button under the choices, or open the **CYOA** tab in the sidebar.
+
+| Setting | What it does |
+| --- | --- |
+| Show choices | Turns everything on or off. |
+| Paths | Pick which 3 to 5 paths you get. |
+| Length | Short (one sentence) or detailed (two or three). |
+| Point of view | Match how you write, or always use I, You or They. |
+| Who writes the choices | The story model, or a separate connection and model. |
+
+### Using a separate model
+
+Pick a connection, then a model if you want a different one from that connection's default. Your story model then only writes the story, with no CYOA instructions in its prompt. The other model reads the recent story (up to 14 messages) and writes the choices. A small, fast model works well.
 
 ## Install
 
@@ -30,34 +48,40 @@ Tap a choice and its action goes into your message box. Edit it if you like, the
    https://github.com/gamingcuby-droid/cyoa-choices
    ```
 
-3. Allow both permissions and turn the extension on.
+3. Allow the permissions and turn the extension on.
 4. Refresh the page and send a message.
 
 ## Updating
 
 In the **Extensions** panel, tap update on CYOA Choices, then refresh the page.
 
+Coming from version 2? The new `generation` permission is optional. Everything from before works without it, and you are asked for it the first time you tap **New choices**.
+
 ## Permissions
 
 | Permission | Why |
 | --- | --- |
 | `interceptor` | Asks the AI to end its reply with 5 choices. |
-| `chat_mutation` | Reads the latest reply to make the buttons. The extension does not change your messages. |
+| `chat_mutation` | Reads the latest reply to make the buttons, and recent messages when choices are written separately. The extension does not change your messages. |
+| `generation` | Optional. Needed for **New choices**, **Deal choices** and a separate model. |
 
 ## Tips
 
 - Turn off any CYOA option in your preset, or you will get two lists.
-- Choices arrive with the normal reply, so there is no extra AI request.
+- With the default settings, choices arrive with the normal reply, so there is no extra AI request.
+- **New choices** and **Deal choices** use one AI request per tap. A separate model uses one per reply.
 - Old choice lists are removed from what is sent to the AI, to save tokens.
 - Choices only show under the newest reply.
 
 ## Change the kind of choices
 
-Edit the text in `PROMPT` at the top of [`dist/backend.js`](dist/backend.js). Keep the format inside `<cyoa>` as it is. Then raise `version` in `spindle.json` and update the extension in Lumiverse.
+Most things are in the settings tab. To change the wording itself, edit `PATHS`, `VOICES` and `rules()` at the top of [`dist/backend.js`](dist/backend.js). Keep the format inside `<cyoa>` as it is. Then raise `version` in `spindle.json` and update the extension in Lumiverse.
 
 ## No buttons?
 
-- Check that both permissions are allowed, then turn the extension off and on.
+- Check that **Show choices** is on in the CYOA tab.
+- Check that `interceptor` and `chat_mutation` are allowed, then turn the extension off and on.
 - Refresh the page.
-- Swipe to get a new reply. Some models skip the list now and then.
+- Tap **Deal choices**. Some models skip the list now and then.
+- Using a separate model? Any error shows in red under the button. Try again or pick another model.
 - If replies get cut off before the choices, raise the max response length in your settings.

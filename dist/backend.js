@@ -16,7 +16,7 @@ The paths:
 - wild: a surprising move nobody would see coming, that still makes sense here
 Fields:
 - move: one short sentence the user can send as their next message, in the same point of view they write in
-- whisper: up to 12 words of atmosphere that tease where this path leans, like a storyteller's aside
+- whisper: up to 12 words, this path pitching its own idea in its own voice. Heart is sincere to a fault, wits is smug, force is blunt, voice is overconfident, wild is completely calm about something unhinged. Dry, deadpan understatement tied to this exact scene. No slang, memes, emojis or hashtags. If the scene is grieving, tender or truly serious, drop the humor and be honest instead
 - danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ.
 Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text.`
 

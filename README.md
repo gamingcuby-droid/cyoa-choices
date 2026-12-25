@@ -1,17 +1,24 @@
 # CYOA Choices
 
-A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that adds **5 detailed, tappable choices** under each AI reply. No preset needed.
+A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **Five Paths** under each AI reply. No preset needed.
 
 Tap a choice and its action goes into your message box. Edit it if you like, then press **Send**.
 
 <img src="screenshot.png" alt="Five choice buttons under a reply in Lumiverse" width="300">
 
-## What you get
+## The Five Paths
 
-- A line at the top saying what is pressing on your character right now.
-- Five different routes, each with a tag (safe, social, tactical and so on).
-- A short note on each one: the intent, the mood and what it could cost.
-- The fifth choice is always the risky one, marked in red.
+| Path | What it is |
+| --- | --- |
+| ♥ Heart | Acting on feeling |
+| ◆ Wits | Noticing, planning, tricking |
+| ▲ Force | Physical and direct |
+| ❝ Voice | Words said out loud |
+| ★ Wild | A surprise, dealt **face down**. Tap to flip it, tap again to use it. |
+
+- **Danger dots** show how risky each path is, from 1 to 3.
+- A **whisper** under each move hints at where it leans.
+- **Let fate decide** picks a path for you.
 
 ## Install
 
@@ -38,7 +45,7 @@ In the **Extensions** panel, tap update on CYOA Choices, then refresh the page.
 
 ## Tips
 
-- Turn off any CYOA option in your preset, or you will get two lists. In KittyLotus's preset, set **Next-Action Choices (CYOA)** and **DM Action Choices** to **Off**.
+- Turn off any CYOA option in your preset, or you will get two lists.
 - Choices arrive with the normal reply, so there is no extra AI request.
 - Old choice lists are removed from what is sent to the AI, to save tokens.
 - Choices only show under the newest reply.
@@ -53,7 +60,3 @@ Edit the text in `PROMPT` at the top of [`dist/backend.js`](dist/backend.js). Ke
 - Refresh the page.
 - Swipe to get a new reply. Some models skip the list now and then.
 - If replies get cut off before the choices, raise the max response length in your settings.
-
-## Credit
-
-The detailed choice style takes inspiration from the CYOA in KittyLotus's Lumiverse preset.

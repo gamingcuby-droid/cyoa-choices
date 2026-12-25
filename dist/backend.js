@@ -1,22 +1,24 @@
 // CYOA Choices (backend). Change the wording below to change what kind of choices you get.
-const PROMPT = `[CYOA Choices]
-After your normal reply, add exactly 5 choices for what the user's character could do next, in this exact format, at the very end:
+const PROMPT = `[CYOA Choices: Five Paths]
+After your normal reply, offer the user's character one move down each of five paths, in this exact format, at the very end:
 <cyoa>
-scene | What is pressing on them right now, in 16 words or fewer
-1 | tag | The action or words, one short sentence | One or two sentences on the intent, the mood, and what it could cost
-2 | tag | action | detail
-3 | tag | action | detail
-4 | tag | action | detail
-5 | risk | action | detail
+heart | move | whisper | danger
+wits | move | whisper | danger
+force | move | whisper | danger
+voice | move | whisper | danger
+wild | move | whisper | danger
 </cyoa>
-Rules:
-- tag is one of: safe, tactical, social, curious, bold, playful, intimate, risk. Choice 5 is always risk, with the most at stake.
-- Give five truly different routes, not one idea reworded. Each should lead the scene somewhere else.
-- Each action must be possible right now, using only what the user's character knows and has.
-- Write each action so it can be sent as the user's next message, in the same point of view the user writes in.
-- Describe attempts. Never say whether they succeed, and never decide anything for the user.
-- Use playful or intimate only when the scene clearly supports it.
-- Keep each detail under 35 words. Put each choice on one line and do not use the | character inside the text.`
+The paths:
+- heart: acts on feeling, such as care, trust, fear, loyalty or desire the character already has
+- wits: notices, plans, tricks or investigates
+- force: does something physical and direct
+- voice: says something out loud; write the actual words
+- wild: a surprising move nobody would see coming, that still makes sense here
+Fields:
+- move: one short sentence the user can send as their next message, in the same point of view they write in
+- whisper: up to 12 words of atmosphere that tease where this path leans, like a storyteller's aside
+- danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ.
+Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text.`
 
 const BLOCK = /<cyoa\b[^>]*>([\s\S]*?)<\/cyoa>/gi
 const strip = (text) => text.replace(BLOCK, '').trimEnd()
@@ -53,26 +55,26 @@ spindle.permissions.getGranted().then(register).catch((err) => spindle.log.warn(
 spindle.permissions.onChanged(({ allGranted }) => register(allGranted))
 
 const clean = (text) => text.replace(/\*\*/g, '').trim()
+const PATHS = ['heart', 'wits', 'force', 'voice', 'wild']
 
 function parse(content) {
-  const result = { scene: '', choices: [] }
   const blocks = [...String(content || '').matchAll(BLOCK)]
-  if (!blocks.length) return result
+  if (!blocks.length) return []
+  const choices = []
   for (const raw of blocks[blocks.length - 1][1].split('\n')) {
     const line = clean(raw).replace(/^(?:\d+\s*[.):|]|[-*•])\s*/, '')
-    if (!line) continue
-    let parts = line.split('|').map(clean).filter(Boolean)
+    const parts = line.split('|').map(clean).filter(Boolean)
     if (parts.length > 1 && /^\d+[.)]?$/.test(parts[0])) parts.shift() // a leftover number
-    if (!parts.length) continue
-    if (parts[0].toLowerCase() === 'scene') { result.scene = parts.slice(1).join(' '); continue }
-    // Forgive a model that skips the tag or the detail.
-    let tag = ''
-    if (parts.length > 1 && /^[@[]?[a-z]{3,12}\]?$/i.test(parts[0])) tag = parts.shift().replace(/[@[\]]/g, '').toLowerCase()
+    if (!parts.length || parts[0].toLowerCase() === 'scene') continue
+    let path = ''
+    const first = parts[0].replace(/[@[\]:]/g, '').toLowerCase()
+    if (parts.length > 1 && /^[a-z]{3,12}$/.test(first)) { parts.shift(); if (PATHS.includes(first)) path = first }
+    let danger = 0
+    if (parts.length > 1 && /^[1-3]$/.test(parts[parts.length - 1])) danger = Number(parts.pop())
     const [action, ...rest] = parts
-    result.choices.push({ tag, action, detail: rest.join(' ') })
+    choices.push({ path, action, whisper: rest.join(' '), danger })
   }
-  result.choices = result.choices.slice(0, 5)
-  return result
+  return choices.slice(0, 5)
 }
 
 spindle.onFrontendMessage(async (payload, userId) => {
@@ -80,8 +82,8 @@ spindle.onFrontendMessage(async (payload, userId) => {
   try {
     const messages = await spindle.chat.getMessages(payload.chatId, { tail: 1, light: true, includeExtra: false })
     const last = messages[messages.length - 1]
-    const { scene, choices } = parse(last && last.role === 'assistant' ? last.content : '')
-    spindle.sendToFrontend({ type: 'choices', chatId: payload.chatId, messageId: last?.id ?? null, scene, choices }, userId)
+    const choices = parse(last && last.role === 'assistant' ? last.content : '')
+    spindle.sendToFrontend({ type: 'choices', chatId: payload.chatId, messageId: last?.id ?? null, choices }, userId)
   } catch (err) {
     spindle.log.warn(`CYOA Choices: could not read the chat: ${err?.message || err}`)
   }

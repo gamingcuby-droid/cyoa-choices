@@ -1,26 +1,25 @@
 # CYOA Choices
 
-A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **five loud poster cards with your next move** under each AI reply. No preset needed.
+A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension that puts **Five Paths** under each AI reply. No preset needed.
 
 Tap a choice and its action goes into your message box. Edit it if you like, then press **Send**.
 
 <img src="screenshot.png" alt="Five choice buttons under a reply in Lumiverse" width="300">
 
-## The cards
+## The Five Paths
 
-| Card | What it does |
+| Path | What it is |
 | --- | --- |
-| **Heart** | Acts on feeling. |
-| **Wits** | Notices, plans, tricks. |
-| **Force** | Has one solution. |
-| **Voice** | Says it out loud. |
-| **Wild** | Starts face down. Tap to flip it into holographic foil, tap again to use it. |
+| Heart | Acting on feeling |
+| Wits | Noticing, planning, tricking |
+| Force | Physical and direct |
+| Voice | Words said out loud |
+| Wild | A surprise, dealt **face down**. Tap to flip it, tap again to use it. |
 
-- The black label shows **how dangerous** each idea is, from "probably fine" to "terrible idea".
-- **I can't decide, you do it** rolls a die and picks for you.
-- Pick a card and the others fade back.
-- The AI is told to drop the jokes when a scene is sad or serious.
-- Animations are short and turn off if your device has reduced motion on.
+- **Danger dots** show how risky each path is, from 1 to 3.
+- A **whisper** under each move hints at where it leans.
+- **Let fate decide** picks a path for you.
+- **Light animations:** cards deal in, the Wild card flips and fate spins before it lands. They play once and turn off if your device has reduced motion on.
 
 ## Install
 
@@ -55,10 +54,6 @@ In the **Extensions** panel, tap update on CYOA Choices, then refresh the page.
 ## Change the kind of choices
 
 Edit the text in `PROMPT` at the top of [`dist/backend.js`](dist/backend.js). Keep the format inside `<cyoa>` as it is. Then raise `version` in `spindle.json` and update the extension in Lumiverse.
-
-## Change the jokes
-
-The one-liners are in the `TITLES`, `DANGER`, `FACEDOWN` and `FATE` lists in [`dist/frontend.js`](dist/frontend.js).
 
 ## No buttons?
 

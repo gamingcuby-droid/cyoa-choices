@@ -1,118 +1,107 @@
 // CYOA Choices (frontend): deals the Five Paths under the latest reply.
 export function setup(ctx) {
-  // Animations only move and fade things (cheap on phones) and are skipped when
-  // your device asks for reduced motion.
+  // Animations only move and fade things (cheap on phones), run once, and are
+  // skipped when your device asks for reduced motion.
   const removeStyle = ctx.dom.addStyle(`
-    .cyoa-box { --ink: #0e0a12; --foil: linear-gradient(115deg, #ff8fcf, #ffd96b 22%, #8dffc4 42%, #74cbff 62%, #c08dff 80%, #ff8fcf);
-      display: flex; flex-direction: column; gap: 7px; margin: 18px 0 8px; }
-    .cyoa-title { font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; color: var(--lumiverse-text); padding: 0 4px 5px; text-wrap: balance; }
+    .cyoa-box { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
+    .cyoa-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 2px; }
+    .cyoa-title { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--lumiverse-text-muted); }
+    .cyoa-title::before { content: '✦ '; color: var(--lumiverse-accent); }
+    .cyoa-fate { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; color: var(--lumiverse-text);
+      background: var(--lumiverse-fill-subtle); border: 1px solid var(--lumiverse-border); border-radius: 999px;
+      padding: 5px 14px; cursor: pointer; transition: transform .12s ease, border-color .2s ease; }
+    .cyoa-die { display: inline-block; font-size: 15px; line-height: 1; }
+    .cyoa-rolling .cyoa-die { animation: cyoa-spin .35s linear 2; }
 
-    .cyoa-btn { --path: #fff; position: relative; display: flex; align-items: center; width: 100%; min-height: 118px; overflow: hidden;
-      text-align: left; padding: 13px 130px 14px 16px; margin: 0; font: inherit; color: var(--ink); cursor: pointer;
-      background: var(--path); border: 0; border-radius: 16px; white-space: normal; overflow-wrap: anywhere;
-      -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .18s ease, opacity .25s ease; }
-    .cyoa-heart { --path: #ff4f79; } .cyoa-wits { --path: #4f8dff; } .cyoa-force { --path: #ff7b1c; } .cyoa-voice { --path: #d2f53a; }
-    .cyoa-btn.cyoa-wild { background: var(--foil); background-size: 220% 100%; }
-    .cyoa-btn.cyoa-plain { padding-right: 16px; min-height: 0; color: var(--lumiverse-text); background: var(--lumiverse-fill-subtle); }
+    .cyoa-btn { --path: var(--lumiverse-accent); position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+      text-align: left; padding: 11px 12px; font: inherit; color: var(--lumiverse-text); cursor: pointer; overflow: hidden;
+      background: var(--lumiverse-fill-subtle);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--path) 16%, transparent), transparent 55%), var(--lumiverse-fill-subtle);
+      border: 1px solid var(--lumiverse-border);
+      border: 1px solid color-mix(in srgb, var(--path) 28%, var(--lumiverse-border));
+      border-radius: 14px; white-space: normal; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent;
+      transition: transform .12s ease, border-color .2s ease; }
+    .cyoa-btn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--path); opacity: .8; }
     .cyoa-btn:active, .cyoa-fate:active { transform: scale(.975); }
+    .cyoa-btn:focus-visible, .cyoa-btn.cyoa-picked, .cyoa-btn.cyoa-lit { border-color: var(--path); }
+    @media (hover: hover) { .cyoa-btn:hover { border-color: var(--path); transform: translateY(-1px); }
+      .cyoa-fate:hover { border-color: var(--lumiverse-accent); } }
+    .cyoa-btn.cyoa-lit { transform: scale(1.02); }
+    .cyoa-heart { --path: #e86f91; } .cyoa-wits { --path: #5fb3d9; } .cyoa-force { --path: #e8915a; }
+    .cyoa-voice { --path: #8fc46b; } .cyoa-wild { --path: #b58cf0; }
 
-    .cyoa-art { position: absolute; top: 0; right: 0; bottom: 0; width: 122px; pointer-events: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 26% 100%); }
-    .cyoa-voice .cyoa-art { clip-path: none; }
-    .cyoa-art svg { display: block; width: 100%; height: 100%; }
-    .cyoa-art g { transform-box: view-box; transform-origin: 72px 60px; }
-    .cyoa-solid { fill: var(--ink); } .cyoa-stroke { fill: none; stroke: var(--ink); stroke-linejoin: round; }
+    .cyoa-badge { display: flex; flex: 0 0 62px; flex-direction: column; align-items: center; gap: 5px; color: var(--path); }
+    .cyoa-icon { display: block; width: 58px; height: 58px; }
+    .cyoa-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .cyoa-icon .t { fill: currentColor; fill-opacity: .24; } .cyoa-icon .s { fill: currentColor; stroke: none; }
+    .cyoa-icon .k { fill: #14101a; } .cyoa-icon .h { stroke-width: 1.3; opacity: .7; }
+    .cyoa-name { font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .cyoa-body { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+    .cyoa-action { font-size: 14px; line-height: 1.4; }
+    .cyoa-whisper { font-size: 12px; line-height: 1.35; font-style: italic; color: var(--lumiverse-text-muted); }
+    .cyoa-danger { align-self: flex-start; font-size: 8px; letter-spacing: 2px; color: var(--path); white-space: nowrap; }
 
-    .cyoa-body { position: relative; flex: 1; min-width: 0; }
-    .cyoa-top { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin-bottom: 6px; }
-    .cyoa-name { font-size: 25px; font-weight: 900; line-height: 1; letter-spacing: -.045em; }
-    .cyoa-danger { font-size: 11px; font-weight: 700; line-height: 1.2; color: #fff; background: var(--ink); border-radius: 5px; padding: 3px 7px; }
-    .cyoa-action { display: block; font-size: 15px; font-weight: 650; line-height: 1.32; }
-    .cyoa-whisper { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 500; line-height: 1.32; opacity: .8; }
+    .cyoa-btn.cyoa-hidden { border-style: dashed;
+      background: repeating-linear-gradient(45deg, rgba(181,140,240,.11) 0 8px, transparent 8px 16px), var(--lumiverse-fill-subtle); }
+    .cyoa-hidden::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none; opacity: 0;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.14), transparent); }
 
-    /* pick one and the rest step back */
-    .cyoa-chosen .cyoa-btn { opacity: .38; }
-    .cyoa-chosen .cyoa-btn.cyoa-picked { opacity: 1; box-shadow: inset 0 0 0 3px var(--ink), 0 0 0 2px var(--lumiverse-text); }
-    .cyoa-plain.cyoa-picked { box-shadow: 0 0 0 2px var(--lumiverse-text) !important; }
-    .cyoa-dark .cyoa-btn { opacity: .3; }
-    .cyoa-dark .cyoa-btn.cyoa-lit { opacity: 1; }
-    .cyoa-btn:focus-visible, .cyoa-fate:focus-visible { outline: 2px solid var(--lumiverse-text); outline-offset: 2px; }
+    .cyoa-enter > * { animation: cyoa-deal .34s cubic-bezier(.2,.8,.3,1) backwards; }
+    .cyoa-enter > :nth-child(2) { animation-delay: .05s; } .cyoa-enter > :nth-child(3) { animation-delay: .11s; }
+    .cyoa-enter > :nth-child(4) { animation-delay: .17s; } .cyoa-enter > :nth-child(5) { animation-delay: .23s; }
+    .cyoa-enter > :nth-child(6) { animation-delay: .29s; }
+    .cyoa-enter .cyoa-hidden::after { animation: cyoa-shine 1s ease .7s 2; }
+    .cyoa-btn.cyoa-flip { animation: cyoa-flip .42s ease; }
+    .cyoa-picked .cyoa-icon { animation: cyoa-pop .36s ease; }
 
-    .cyoa-btn.cyoa-hidden { color: #fff; background: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
-    .cyoa-hidden .cyoa-action { font-size: 21px; font-weight: 850; line-height: 1.12; letter-spacing: -.03em; color: #d9c4ff;
-      background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-    .cyoa-hidden .cyoa-art { background: var(--foil); background-size: 220% 100%; }
-
-    .cyoa-fate { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin: 0; padding: 8px 14px;
-      font: inherit; font-size: 15px; font-weight: 700; color: var(--lumiverse-text); cursor: pointer; background: var(--lumiverse-fill-subtle);
-      border: 1.5px solid var(--lumiverse-border); border-radius: 16px; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
-    .cyoa-die { width: 22px; height: 22px; flex: none; }
-    @media (hover: hover) { .cyoa-btn:hover { filter: brightness(1.07); } .cyoa-fate:hover { border-color: var(--lumiverse-text); } }
-    @media (max-width: 350px) { .cyoa-btn { padding-right: 94px; } .cyoa-art { width: 86px; } }
-
-    /* cards slam in, the art comes alive once, then everything holds still */
-    .cyoa-enter .cyoa-btn { animation: cyoa-in .42s cubic-bezier(.16,1,.3,1) backwards; animation-delay: calc(var(--i) * 65ms); }
-    .cyoa-enter .cyoa-art g, .cyoa-play .cyoa-art g { animation: var(--move) 1.1s cubic-bezier(.16,1,.3,1) backwards; animation-delay: calc(var(--n, 0) * 60ms); }
-    .cyoa-heart { --move: cyoa-ripple; } .cyoa-wits { --move: cyoa-twist; } .cyoa-force { --move: cyoa-burst; }
-    .cyoa-voice { --move: cyoa-bar; } .cyoa-wild { --move: cyoa-twist; }
-    .cyoa-voice .cyoa-art g { transform-origin: center 60px; }
-    .cyoa-play.cyoa-wild { animation: cyoa-foil 1.1s ease-out; }
-    .cyoa-btn.cyoa-flip { animation: cyoa-flip .5s cubic-bezier(.16,1,.3,1); }
-    .cyoa-rolling .cyoa-die { animation: cyoa-spin .4s linear 5; }
-    @keyframes cyoa-in { from { opacity: 0; transform: translateX(60px); } }
-    @keyframes cyoa-ripple { from { transform: scale(.2); opacity: 0; } }
-    @keyframes cyoa-twist { from { transform: rotate(-120deg) scale(.6); } }
-    @keyframes cyoa-burst { from { transform: scale(.1); } }
-    @keyframes cyoa-bar { 0% { transform: scaleY(.08); } 35% { transform: scaleY(1.15); } 60% { transform: scaleY(.6); } }
-    @keyframes cyoa-foil { from { background-position: 100% 0; } }
-    @keyframes cyoa-flip { from { opacity: .2; transform: perspective(700px) rotateX(-85deg); } }
+    @keyframes cyoa-deal { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+    @keyframes cyoa-flip { from { opacity: .2; transform: perspective(600px) rotateX(-90deg); } }
+    @keyframes cyoa-pop { 50% { transform: scale(1.22); } }
     @keyframes cyoa-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .cyoa-box, .cyoa-box * { animation: none !important; transition: none !important; } }
+    @keyframes cyoa-shine { from { opacity: 1; transform: translateX(-110%); } to { opacity: 1; transform: translateX(330%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .cyoa-box *, .cyoa-box *::after { animation: none !important; transition: none !important; }
+    }
   `)
 
-  // The poster art. Plain shapes made here, so there is nothing to download.
-  const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-  const art = (body) => `<svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`
-  const layer = (n, body) => `<g style="--n:${n}">${body}</g>`
-  const HEART = 'M0 9C-6 3-10-1-10-6-10-10-7-12-4.500-12-2.500-12-.800-11 0-9 .800-11 2.500-12 4.500-12 7-12 10-10 10-6 10-1 6 3 0 9Z'
-  const star = (r, spin) => range(10, (i) => {
-    const angle = (i * 36 + spin - 90) * Math.PI / 180, size = i % 2 ? r * 0.52 : r
-    return `${(72 + Math.cos(angle) * size).toFixed(1)},${(60 + Math.sin(angle) * size).toFixed(1)} `
-  })
-  const ART = {
-    // a heartbeat spreading outward
-    heart: art([1.3, 2.7, 4.2, 5.9, 7.8].map((size, i) => layer(i, `<path class="${i ? 'cyoa-stroke' : 'cyoa-solid'}" stroke-width="${(7.5 / size).toFixed(2)}" transform="translate(72 61) scale(${size})" d="${HEART}"/>`)).join('')),
-    // a tunnel you fall into
-    wits: art(layer(0, range(7, (i) => `<circle class="cyoa-stroke" stroke-width="7" cx="${72 - i * 1.9}" cy="${60 + i * 2.4}" r="${9 + i * 13}"/>`) + '<circle class="cyoa-solid" cx="73" cy="59" r="3"/>')),
-    // an impact
-    force: art(layer(0, `<path class="cyoa-solid" d="${range(15, (i) => {
-      const at = (deg, r) => { const t = deg * Math.PI / 180; return `${(72 + Math.cos(t) * r).toFixed(1)} ${(60 + Math.sin(t) * r).toFixed(1)}` }
-      return `M${at(i * 24 + 5, 15 + (i * 7) % 11)}L${at(i * 24 - 1, 110)}L${at(i * 24 + 11, 110)}Z`
-    })}"/>`)),
-    // someone not using their inside voice
-    voice: art([26, 58, 38, 92, 70, 104, 48].map((h, i) => layer(i, `<rect class="cyoa-solid" x="${8 + i * 16}" y="${60 - h / 2}" width="9" height="${h}" rx="4.5"/>`)).join('')),
-    // a star folding in on itself
-    wild: art(layer(0, range(6, (i) => `<polygon class="cyoa-stroke" stroke-width="6" points="${star(12 + i * 17, i * 13)}"/>`))),
+  // Hand-drawn emblems. t = tinted, s = solid, k = dark, h = fine detail.
+  const icon = (body) => `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`
+  const SWORD = '<path class="k" d="M28.500 42V11L32 4l3.500 7v31Z"/><path class="s" d="M32 4l3.500 7v31H32Z" opacity=".55"/><path d="M28.500 42V11L32 4l3.500 7v31"/><path stroke-width="3.500" d="M24 43h16"/><path stroke-width="3" d="M32 44v7"/><circle class="s" cx="32" cy="54" r="3"/>'
+  const ICONS = {
+    // a burning heart with a dagger through it
+    heart: icon(`<path class="t" d="M32 22c-5-5-3-9 0-12 0 3 2 4 3 2 1-2 0-5-1-8 7 4 10 11 5 17"/><path class="h" d="M32 20c-1-3 1-4 2-6 2 3 2 4 1 6"/>
+      <path d="M6 24l12 6M14.500 23l-4 8"/><path class="s" d="M4 20.500l5 1.300-2.300 4.600-4-3Z"/>
+      <path class="k" d="M32 56C18 47 11 39 11 30c0-7 5-11 10.500-11 5 0 8.500 3 10.500 7 2-4 5.500-7 10.500-7C48 19 53 23 53 30c0 9-7 17-21 26Z"/>
+      <path class="t" d="M32 56C18 47 11 39 11 30c0-7 5-11 10.500-11 5 0 8.500 3 10.500 7 2-4 5.500-7 10.500-7C48 19 53 23 53 30c0 9-7 17-21 26Z"/>
+      <path class="h" d="M17 30c0-3 2-5 5-5M32 26l-3 6 5 4-4 6"/><path class="s" d="M50 42.500l11 7.500-12.500-2.500Z"/><path class="s" d="M44 53c2 3 3 4 3 5.500a3 3 0 0 1-6 0C41 57 42 56 44 53Z"/>`),
+    // an all-seeing eye with a keyhole for a pupil
+    wits: icon(`<path d="M32 5v8M18 8l3.500 7.500M46 8l-3.500 7.500M7 17l6 5M57 17l-6 5"/>
+      <path class="t" d="M4 35c8-11 17-16 28-16s20 5 28 16c-8 11-17 16-28 16S12 46 4 35Z"/><circle class="k" cx="32" cy="35" r="12.500"/>
+      <path class="h" d="M32 24.500v3M32 42.500v3M21.500 35h3M39.500 35h3M24.600 27.600l2 2M37.400 40.400l2 2M39.400 27.600l-2 2M26.600 40.400l-2 2"/>
+      <path class="s" d="M32 28.500a4 4 0 0 1 2 7.500l1.500 5.500h-7L30 36a4 4 0 0 1 2-7.500Z"/><path class="h" d="M14 52c5 4 11 6 18 6s13-2 18-6"/>`),
+    // crossed blades, sparks where they meet
+    force: icon(`<g transform="translate(32 34) rotate(45) scale(1.22) translate(-32 -30)">${SWORD}</g><g transform="translate(32 34) rotate(-45) scale(1.22) translate(-32 -30)">${SWORD}</g>
+      <path class="s" d="M32 7l1.700 6.300L40 15l-6.300 1.700L32 23l-1.700-6.300L24 15l6.300-1.700Z"/>`),
+    // a mouth with fangs that has plenty to say
+    voice: icon(`<path class="t" d="M4 31c8-5 13-14 20-14 4 0 5 3 8 3s4-3 8-3c7 0 12 9 20 14-6 13-15 21-28 21S10 44 4 31Z"/>
+      <path class="k" d="M11 31c7-1 11-5 21-5s14 4 21 5c-5 8-11 12-21 12S16 39 11 31Z"/>
+      <path class="s" d="M18.500 28.700l3 8.300 3.500-9.800ZM39 27.200l3.500 9.800 3-8.300ZM26.500 26.600h5v4.500h-4.500ZM32.500 26.600h5l-.5 4.500h-4.500Z"/>
+      <path class="s" d="M23 40.300c2-4 6-3.500 9-2 3-1.500 7-2 9 2-3 1.800-6 2.500-9 2.500s-6-.7-9-2.500Z"/><path class="h" d="M25 47.500c5 1.500 9 1.500 14 0"/>
+      <path d="M32 5v6M20 7l2.500 5M44 7l-2.500 5"/>`),
+    // a jester's cap, because wild cards are jokers
+    wild: icon(`<path class="t" d="M16 45C15 34 12 27 5 25c4-7 15-7 20 1 0-9 3-15 9-19 5 5 7 11 6 19 5-8 15-8 19-1-7 2-10 9-11 20Z"/>
+      <path class="h" d="M25 26c1 6 1 12 0 19M40 26c-1 6-1 12 0 19"/><path class="s" d="M25.500 28c4 4 9 4 13.500 0-.8 6-.8 11 0 17H26c.6-6 .4-11-.5-17Z" opacity=".55"/>
+      <path class="k" d="M13 45h38v8H13Z"/><path class="s" d="M19 46l3.500 3-3.500 3-3.500-3ZM32 46l3.500 3-3.500 3-3.500-3ZM45 46l3.500 3-3.500 3-3.500-3Z"/>
+      <circle class="k" cx="6" cy="28.500" r="4"/><circle class="k" cx="34" cy="6.500" r="4"/><circle class="k" cx="58" cy="28.500" r="4"/><path class="h" d="M6 28.500v3M34 6.500v3M58 28.500v3"/>
+      <path class="s" d="M10 10l1.300 3.700L15 15l-3.700 1.300L10 20l-1.300-3.700L5 15l3.700-1.300ZM54 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>`),
   }
-  const DIE = '<svg class="cyoa-die" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor"/><g fill="#8d8794"><circle cx="7.500" cy="7.500" r="1.900"/><circle cx="16.500" cy="7.500" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="7.500" cy="16.500" r="1.900"/><circle cx="16.500" cy="16.500" r="1.900"/></g></svg>'
-
-  // All the jokes live here. Change them to whatever you want.
-  const TITLES = ['Okay. Options.', 'The committee has notes.', 'Five ideas. Some of them good.', "So what's the move?", 'Everyone has an opinion.', 'We talked. Nobody agreed.']
-  const DANGER = {
-    1: ['probably fine', 'survivable', 'low stakes', 'suspiciously safe'],
-    2: ['questionable', 'could go either way', 'hm.', 'legally a maybe'],
-    3: ['terrible idea', 'famous last words', 'bold of you', 'we advised against it'],
-  }
+  // Dry one-liners. Change them to whatever you want.
   const FACEDOWN = [["Don't tap this one.", "It's fine. It's just that it's a lot."], ['I have an idea.', 'Nobody asked, but still.'], ['You are not ready.', 'Tap if you think you are.'], ['No context.', 'Tap for slightly more context.']]
-  const FATE = ["I can't decide, you do it", 'Fate has spoken. Ask again?', 'Asking again. Interesting.', "We both know which one you want", 'At this point just pick', 'The die is tired']
-
-  // Same reply, same jokes: they don't reshuffle while you read.
-  const hash = (text) => { let h = 7; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
-  const from = (list, seed) => list[hash(seed) % list.length]
-
+  const FATE = ['Let fate decide', 'Ask fate again', 'Asking again. Interesting.', 'We both know which one you want', 'The die is tired']
   const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   let shown = null // { key, el }
   let dealt = '' // the set that already played its entrance
-  let memory = { key: '' } // what you flipped and picked, in case the cards are redrawn
+  let revealed = '' // remembers a flipped Wild card if the buttons are redrawn
   let timers = [] // pending animation steps
 
   const later = (fn, ms) => timers.push(setTimeout(fn, ms))
@@ -138,89 +127,73 @@ export function setup(ctx) {
     return el
   }
 
-  const LABELS = { heart: 'Heart', wits: 'Wits', force: 'Force', voice: 'Voice', wild: 'Wild' }
-
-  const card = ({ path, action, whisper, danger }, index, key) => {
-    const button = make('button', path ? `cyoa-btn cyoa-${path}` : 'cyoa-btn cyoa-plain')
+  const card = ({ path, action, whisper, danger }, key) => {
+    const button = make('button', path ? `cyoa-btn cyoa-${path}` : 'cyoa-btn')
     button.type = 'button'
-    button.style.setProperty('--i', index)
-    if (path) {
-      const poster = make('span', 'cyoa-art')
-      poster.innerHTML = ART[path] // fixed shapes only, never text from the AI
-      button.append(poster)
-    }
+    const badge = make('span', 'cyoa-badge')
+    const emblem = make('span', 'cyoa-icon')
+    if (path) emblem.innerHTML = ICONS[path] // fixed drawings only, never text from the AI
+    badge.append(emblem, make('span', 'cyoa-name', path))
     const body = make('span', 'cyoa-body')
-    button.append(body)
-    let mood = null
-    const calmMood = danger ? from(DANGER[danger], key + index) : ''
+    button.append(...(path ? [badge, body] : [body]))
 
     const face = () => {
       button.classList.remove('cyoa-hidden')
-      const top = make('span', 'cyoa-top')
-      if (path) top.append(make('span', 'cyoa-name', LABELS[path]))
-      if (danger) {
-        mood = make('span', 'cyoa-danger', calmMood)
-        mood.title = `Danger ${danger} of 3`
-        top.append(mood)
-      }
-      body.replaceChildren(top, make('span', 'cyoa-action', action))
+      body.replaceChildren(make('span', 'cyoa-action', action))
       if (whisper) body.append(make('span', 'cyoa-whisper', whisper))
+      if (danger) {
+        const dots = make('span', 'cyoa-danger', '●'.repeat(danger) + '○'.repeat(3 - danger))
+        dots.title = `Danger ${danger} of 3`
+        body.append(dots)
+      }
     }
     const reveal = () => {
       if (!button.classList.contains('cyoa-hidden')) return
       face()
-      memory.flipped = true
+      revealed = key
       button.classList.add('cyoa-flip')
-      button.classList.add('cyoa-play')
-      later(() => button.classList.remove('cyoa-flip', 'cyoa-play'), 1200)
+      later(() => button.classList.remove('cyoa-flip'), 450)
     }
-    const mark = (on) => {
-      button.classList.toggle('cyoa-picked', on)
-      button.setAttribute('aria-pressed', String(on))
-      if (mood) mood.textContent = on ? 'locked in' : calmMood
-    }
-    // Wild starts face down: first tap flips it, second tap uses it.
-    if (path === 'wild' && !memory.flipped) {
-      const [line, small] = from(FACEDOWN, key)
+    // The Wild card starts face down: first tap flips it, second tap uses it.
+    if (path === 'wild' && revealed !== key) {
+      const [line, small] = FACEDOWN[key.length % FACEDOWN.length]
       button.classList.add('cyoa-hidden')
-      body.append(make('span', 'cyoa-top'), make('span', 'cyoa-action', line), make('span', 'cyoa-whisper', small))
+      body.append(make('span', 'cyoa-action', line), make('span', 'cyoa-whisper', small))
     } else face()
-    return { button, reveal, mark, action }
-  }
 
-  const choose = (cards, index) => {
-    const { button, reveal, action } = cards[index]
-    reveal()
-    cards.forEach((c, i) => { c.mark(i === index); c.button.classList.remove('cyoa-play') })
-    button.parentElement.classList.add('cyoa-chosen')
-    void button.offsetWidth // lets the art replay
-    button.classList.add('cyoa-play')
-    memory.picked = index
-    pick(action)
-  }
-
-  // Hand it to fate: attention hops down the cards, slows, and lands on one.
-  const roll = (cards, fate, label) => {
-    const target = Math.floor(Math.random() * cards.length)
-    const land = () => {
-      memory.rolls = (memory.rolls || 0) + 1
-      label.textContent = FATE[Math.min(memory.rolls, FATE.length - 1)]
-      choose(cards, target)
+    const use = () => {
+      reveal()
+      button.parentElement.querySelectorAll('.cyoa-picked').forEach((el) => el.classList.remove('cyoa-picked'))
+      button.classList.add('cyoa-picked')
+      pick(action)
     }
-    if (calm()) return land()
-    const box = fate.parentElement
+    return { button, use, reveal }
+  }
+
+  // "Let fate decide": a quick light hops down the cards, then lands on one.
+  let rolls = 0
+  const roll = (cards, fate) => {
+    const land = (index) => {
+      rolls += 1
+      fate.querySelector('.cyoa-fate-label').textContent = FATE[Math.min(rolls, FATE.length - 1)]
+      cards[index].use()
+    }
+    const target = Math.floor(Math.random() * cards.length)
+    if (calm()) return land(target)
     const light = (index) => cards.forEach((c, i) => c.button.classList.toggle('cyoa-lit', i === index))
-    box.classList.remove('cyoa-chosen')
-    box.classList.add('cyoa-dark')
     const hops = cards.length + target
     fate.classList.add('cyoa-rolling')
-    cards.forEach((c) => c.mark(false))
+    cards.forEach((c) => c.button.classList.remove('cyoa-picked'))
     let time = 0
     for (let step = 0; step <= hops; step++) {
-      time += 65 + Math.round((step / hops) ** 2 * 110)
+      time += 55 + Math.round((step / hops) ** 2 * 90) // slows down as it lands
       later(() => light(step % cards.length), time)
     }
-    later(() => { light(-1); box.classList.remove('cyoa-dark'); fate.classList.remove('cyoa-rolling'); land() }, time + 200)
+    later(() => {
+      light(-1)
+      fate.classList.remove('cyoa-rolling')
+      land(target)
+    }, time + 160)
   }
 
   const show = ({ chatId, messageId, choices }) => {
@@ -231,37 +204,36 @@ export function setup(ctx) {
     clear()
     const bubble = ctx.dom.findMessageElement(messageId)
     if (!bubble) return // scrolled out of view; the next check tries again
-    if (memory.key !== key) memory = { key }
     const el = ctx.dom.inject(bubble, '<div class="cyoa-box"></div>', 'beforeend')
     const box = el.querySelector('.cyoa-box')
-    const cards = choices.map((choice, index) => card(choice, index, key))
+    const cards = choices.map((choice) => card(choice, key))
+    const head = make('div', 'cyoa-head')
     const fate = make('button', 'cyoa-fate')
     fate.type = 'button'
-    fate.innerHTML = DIE
-    const label = make('span', 'cyoa-fate-label', FATE[Math.min(memory.rolls || 0, FATE.length - 1)])
-    fate.append(label)
+    fate.append(make('span', 'cyoa-die', '⚄'), make('span', 'cyoa-fate-label', FATE[0]))
+    rolls = 0
     fate.addEventListener('click', (event) => {
       event.stopPropagation()
-      if (!fate.classList.contains('cyoa-rolling')) roll(cards, fate, label)
+      if (!fate.classList.contains('cyoa-rolling')) roll(cards, fate)
     })
-    cards.forEach(({ button, reveal }, index) => {
+    cards.forEach(({ button, use, reveal }) => {
       button.addEventListener('click', (event) => {
         event.stopPropagation()
-        // A tap while the die is rolling cancels the roll.
+        // A tap while the dice are rolling cancels the roll.
         stopTimers()
         fate.classList.remove('cyoa-rolling')
-        box.classList.remove('cyoa-dark')
         cards.forEach((c) => c.button.classList.remove('cyoa-lit', 'cyoa-flip'))
-        if (button.classList.contains('cyoa-hidden')) { reveal(); box.classList.toggle('cyoa-chosen', memory.picked != null) } else choose(cards, index)
+        if (button.classList.contains('cyoa-hidden')) reveal()
+        else use()
       })
     })
-    box.append(make('div', 'cyoa-title', from(TITLES, key)), ...cards.map((c) => c.button), fate)
-    if (memory.picked != null) { cards.forEach((c, i) => c.mark(i === memory.picked)); box.classList.add('cyoa-chosen') }
-    // The entrance plays once; redraws of the same set stay still.
+    head.append(make('span', 'cyoa-title', 'Choose your path'), fate)
+    box.append(head, ...cards.map((c) => c.button))
+    // Deal the cards in once; redraws of the same set stay still.
     if (dealt !== key) {
       dealt = key
       box.classList.add('cyoa-enter')
-      setTimeout(() => box.classList.remove('cyoa-enter'), 2000)
+      setTimeout(() => box.classList.remove('cyoa-enter'), 3000)
     }
     shown = { key, el }
   }

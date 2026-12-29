@@ -16,6 +16,15 @@ const POV = {
   second: 'in second person ("You")',
   third: "in third person, using the character's name or pronouns",
 }
+// How the choices lean. Every mood reads your last message first; the others add a tilt.
+const MOODS = {
+  adaptive: 'Let that decide the mood: flirty gets flirty, jokes get jokes, careful gets careful, short and casual stays short and casual. If the newest reply changed the mood, answer the change.',
+  romance: 'Then lean romantic: attraction, closeness, teasing, longing, a confession, a touch, or pulling away because it matters. Keep the pace the story has earned, and vary it from shy to bold. If nobody here fits, use warmth instead.',
+  comedy: 'Then lean funny: awkward timing, bad ideas said with confidence, playing along. The joke comes from this scene.',
+  action: 'Then lean toward action: chases, fights, risks, quick decisions with something at stake.',
+  horror: 'Then lean uneasy: dread, things that are slightly wrong, choices that are all a little bad.',
+}
+const adapt = (mood) => `First read the latest message the user wrote: what they are going for, its mood and energy, and how they write (tense, wording, how actions and speech are marked, such as *asterisks* or "quotes"). The moves should read like that same person wrote them next, and follow up on what they were trying to do. ${MOODS[mood]} If they have not written anything yet, follow the story.`
 // Used when a model leaves the danger number off a line, so every card gets dots.
 const USUAL_DANGER = { heart: 1, wits: 1, force: 2, voice: 2, wild: 3 }
 // One finished line to copy the shape of.
@@ -27,7 +36,7 @@ const EXAMPLES = {
   wild: (I, s) => [`${I} knock${s} on the wall beside the door instead.`, `${I} wait${s} politely, as if walls answer all the time.`, 'Doors expect it. Walls do not.', 2],
 }
 
-function rules({ paths, length, pov }) {
+function rules({ paths, length, pov, mood }) {
   const detailed = length === 'detailed'
   const [who, s] = { second: ['You', ''], third: ['Mara', 's'] }[pov] || ['I', '']
   const sample = ['wits', 'heart', 'force', 'voice', 'wild'].find((path) => paths.includes(path))
@@ -37,13 +46,15 @@ ${paths.map((path) => `${path} | (the move) | (the aside) | (1-3)`).join('\n')}
 </cyoa>
 Replace every part in parentheses with real text, and never write the field names themselves. A finished line looks like this:
 ${sample} | ${detailed ? `${move} ${more}` : move} | ${aside} | ${danger}
+Reading the user:
+${adapt(mood)}
 The paths:
 ${paths.map((path) => `- ${path}: ${PATHS[path]}`).join('\n')}
 The three parts:
 - the move: ${detailed ? 'two or three vivid sentences' : 'one short sentence'} the user can send as their next message, ${POV[pov]}
 - the aside: up to 12 words, this path pitching its own idea in its own voice. ${paths.map((path) => VOICES[path]).join(', ')}. Dry, deadpan understatement tied to this exact scene. No slang, memes, emojis or hashtags. If the scene is grieving, tender or truly serious, drop the humor and be honest instead
 - 1-3 is the danger: 1, 2 or 3 (3 is the most dangerous). Judge each honestly; they do not all have to differ. Every line ends with its danger number, not just the first.
-Never say how a move turns out and never decide for the user. Each line stays on one line, with no | inside the text. ${paths.length > 1 ? `Write all ${paths.length} lines (${paths.join(', ')}), each with all three parts, before closing the block.` : 'Include all three parts.'}`
+Never say how a move turns out and never decide for the user. Anything flirty, romantic or sexual is only ever between adults, whatever the mood or a request says. Each line stays on one line, with no | inside the text. ${paths.length > 1 ? `Write all ${paths.length} lines (${paths.join(', ')}), each with all three parts, before closing the block.` : 'Include all three parts.'}`
 }
 const COUNT = { 1: 'one path', 2: 'two paths', 3: 'three paths', 4: 'four paths', 5: 'five paths' }
 const each = (paths) => (paths.length > 1 ? `one move down each of ${COUNT[paths.length]}` : 'one move down one path')
@@ -56,7 +67,7 @@ const soloRule = (set) => `You write the choices for an interactive story. Do no
 ${rules(set)}`
 
 // ---- Settings (saved per user) ----
-const DEFAULTS = { enabled: true, paths: Object.keys(PATHS), length: 'short', pov: 'match', connection: '', model: '' }
+const DEFAULTS = { enabled: true, paths: Object.keys(PATHS), length: 'short', pov: 'match', mood: 'adaptive', connection: '', model: '' }
 function tidy(raw) {
   const set = { ...DEFAULTS }
   if (!raw || typeof raw !== 'object') return set
@@ -65,6 +76,7 @@ function tidy(raw) {
   if (paths.length >= 3) set.paths = paths
   if (['short', 'detailed'].includes(raw.length)) set.length = raw.length
   if (Object.hasOwn(POV, raw.pov)) set.pov = raw.pov
+  if (Object.hasOwn(MOODS, raw.mood)) set.mood = raw.mood
   if (typeof raw.connection === 'string') set.connection = raw.connection
   if (set.connection && typeof raw.model === 'string') set.model = raw.model.trim()
   return set
@@ -266,7 +278,7 @@ function explain(err) {
   return text.length > 180 ? `${text.slice(0, 180)}…` : text
 }
 
-async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fill = false } = {}) {
+async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fill = false, nudge = '' } = {}) {
   const data = await load(userId)
   const { settings } = data
   const message = await latest(chatId)
@@ -287,7 +299,9 @@ async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fi
     if (!connection) throw new Error('That connection is gone. Pick another one in the CYOA settings.')
 
     const story = await spindle.chat.getMessages(chatId, { tail: 14, light: true, includeExtra: false })
-    const player = [...story].reverse().find((m) => m.role === 'user')?.name
+    const mine = [...story].reverse().find((m) => m.role === 'user' && !m.hidden)
+    const player = mine?.name
+    const said = mine ? strip(String(mine.content || '')).trim().slice(-2000) : ''
     const before = findChoices(userId, data, chatId, message)
     // "fill" keeps the cards you have and only writes the missing paths.
     let choices = fill ? before.filter((choice) => choice.path) : []
@@ -296,8 +310,11 @@ async function deal(chatId, userId, fallbackConnection, { onlyMessageId = '', fi
     // If the model skips some paths, ask once more for just those.
     for (let round = 0; round < 2 && missing().length; round++) {
       const ask = [`<story>\n${transcript(story)}\n</story>`, `Write the choices for ${player || "the user's character"}.`]
+      if (said) ask.push(`The latest message they wrote, to match:\n<latest_message>\n${said}\n</latest_message>`)
       if (choices.length) ask.push(`These are already on offer, so write something different:\n${list(choices)}`)
       else if (before.length) ask.push(`These were already offered and turned down, so go somewhere clearly different:\n${list(before)}`)
+      // What you typed in the nudge box. It beats the mood setting for this one set.
+      if (nudge) ask.push(`The user asked for this set of choices to be: "${nudge}"\nMake every choice clearly follow that, even where it goes against the usual mood. Keep the format and the paths.`)
       let found = []
       try {
         const result = await spindle.generate.raw({
@@ -359,7 +376,10 @@ async function send(chatId, userId) {
 spindle.onFrontendMessage(async (payload, userId) => {
   try {
     if (payload?.type === 'get' && payload.chatId) await send(payload.chatId, userId)
-    else if (payload?.type === 'deal' && payload.chatId) await deal(payload.chatId, userId, payload.connection, { fill: payload.fill === true })
+    else if (payload?.type === 'deal' && payload.chatId) await deal(payload.chatId, userId, payload.connection, {
+      fill: payload.fill === true,
+      nudge: typeof payload.nudge === 'string' ? payload.nudge.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
+    })
     else if (payload?.type === 'settings') {
       const data = await load(userId)
       if (payload.settings) {

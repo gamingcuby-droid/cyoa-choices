@@ -20,6 +20,7 @@ Tap a choice and its action goes into your message box. Edit it if you like, the
 - A **whisper** under each move hints at where it leans.
 - **Let fate decide** picks a path for you.
 - **New choices** swaps the set for a fresh one and keeps the story reply as it is.
+- **Nudge** lets you say what you want first. Tap a quick one like *Flirtier*, or type your own, such as "let me escape". It only affects that one set.
 - **Deal choices** shows up when a reply has none, such as a character's greeting.
 - **Deal the missing 2** shows up when the AI skipped some paths. It fills the gaps and keeps the cards you have.
 - **Light animations:** cards deal in, the Wild card flips and fate spins before it lands. They play once and turn off if your device has reduced motion on.
@@ -32,6 +33,7 @@ Tap the sliders button under the choices, or open the **CYOA** tab in the sideba
 | --- | --- |
 | Show choices | Turns everything on or off. |
 | Paths | Pick which 3 to 5 paths you get. |
+| Mood | **Adaptive** reads your last message and matches its mood and the way you write. Romance, Comedy, Action and Horror do that too, but lean their own way. |
 | Length | Short (one sentence) or detailed (two or three). |
 | Point of view | Match how you write, or always use I, You or They. |
 | Who writes the choices | The story model, or a separate connection and model. |
@@ -64,20 +66,20 @@ Coming from version 2? The new `generation` permission is optional. Everything f
 | --- | --- |
 | `interceptor` | Asks the AI to end its reply with 5 choices. |
 | `chat_mutation` | Reads the latest reply to make the buttons, and recent messages when choices are written separately. The extension does not change your messages. |
-| `generation` | Optional. Needed for **New choices**, **Deal choices** and a separate model. |
+| `generation` | Optional. Needed for **New choices**, **Nudge**, **Deal choices** and a separate model. |
 
 ## Tips
 
 - Turn off any CYOA option in your preset, or you will get two lists.
 - With the default settings, choices arrive with the normal reply, so there is no extra AI request.
-- **New choices** and **Deal choices** use one AI request per tap. A separate model uses one per reply. If the AI skips a path, it is asked once more.
+- **New choices**, **Nudge** and **Deal choices** use one AI request per tap. A separate model uses one per reply. If the AI skips a path, it is asked once more.
 - Old choice lists are removed from what is sent to the AI, to save tokens.
 - Choices only show under the newest reply.
 - Choices stay put when another extension edits the reply, such as Swarm Studio adding a picture or Sim Tracker adding a tracker.
 
 ## Change the kind of choices
 
-Most things are in the settings tab. To change the wording itself, edit `PATHS`, `VOICES` and `rules()` at the top of [`dist/backend.js`](dist/backend.js). Keep the format inside `<cyoa>` as it is. Then raise `version` in `spindle.json` and update the extension in Lumiverse.
+Most things are in the settings tab. To change the wording itself, edit `PATHS`, `MOODS`, `VOICES` and `rules()` at the top of [`dist/backend.js`](dist/backend.js). Keep the format inside `<cyoa>` as it is. Then raise `version` in `spindle.json` and update the extension in Lumiverse.
 
 ## No buttons?
 
